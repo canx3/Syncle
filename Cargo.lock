@@ -274,24 +274,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
-name = "ayna"
-version = "0.1.0-alpha.1"
-dependencies = [
- "base64 0.22.1",
- "chacha20poly1305",
- "json5",
- "local-ip-address",
- "rand 0.8.8",
- "rfd",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tempfile",
- "winreg 0.55.0",
-]
-
-[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3403,6 +3385,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb"
 dependencies = [
  "futures-core",
+]
+
+[[package]]
+name = "syncle"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "base64 0.22.1",
+ "chacha20poly1305",
+ "json5",
+ "local-ip-address",
+ "rand 0.8.8",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "winreg 0.55.0",
 ]
 
 [[package]]

@@ -11,3 +11,7 @@
 /.vscode/
 Thumbs.db
 *.log
+
+*.syncle
+/.syncle-history/
+/*.bundle

@@ -1,48 +1,34 @@
-# Ayna 0.1.0-alpha.1 • Windows 10/11
+# Syncle
 
-Türkçe, tek seferlik uygulama ve tercih aktarımı. Rust ve Tauri 2 kullanır. Arayüz HTML, CSS ve JavaScript ile yazıldı. Bulut hesabı veya kalıcı arka plan hizmeti yoktur. Bu bir geliştirme sürümüdür. Rust derlemesi ve cihazlar arası deneme henüz doğrulanmadı. Önce iki test hesabında deneyin.
+Transfer Windows apps and selected preferences between PCs over a private network or an encrypted file. Syncle uses Rust and Tauri 2. It runs on demand without a cloud account.
 
-## Önizleme ve derleme
+## First transfer
 
-ui/index.html dosyasını tarayıcıda açınca yalnızca örnek veriler kullanılır. Demo hiçbir dosyayı, uygulamayı veya Windows ayarını değiştirmez.
+1. Run the Windows x64 executable on both PCs as a standard user. Check that WebView2 and WinGet are available. Run `winget list` to verify the package source.
+2. In **Send**, search for apps and select the packages to install. **Select visible** applies to the current filter. Windows preferences are a separate selection. Right-click a row to inspect it. Unavailable locations and IDs are disabled.
+3. Choose a route.
+   - **Local Network** — On the destination choose **Receive → Generate code**. Paste the full IP/code on the sender within three minutes. Use a trusted private IPv4 network with TCP port 42176 available. A VPN can affect address selection. Delivery confirms receipt only.
+   - **USB** — Save the encrypted file and keep its key separate. On the destination choose **Receive → USB → Open file** and enter the key. Legacy .ayna files are supported. Protect both file and key as they can be reused.
+4. Close affected apps. Review all IDs and settings on the destination. Approval accepts WinGet source and package agreements for the entire list. Inspect terms first with `winget show --id VideoLAN.VLC --exact --source winget`, substituting each ID. Cancel to reject the list. Some installers require elevation.
+5. Check individual results. Restart affected apps or sign back into Windows if needed.
 
-Windows x64 üzerinde güncel Rust stable MSVC ve Cargo, Visual Studio C++ masaüstü derleme araçları, Windows SDK ve Edge WebView2 Runtime gerekir. Kurulum yönergesi https://v2.tauri.app/start/prerequisites/
-Her iki bilgisayarda App Installer / WinGet çalışmalı. Terminalde winget list ile kontrol edin. Paket ve kaynak koşullarını inceleyin. İnternet ve kaynak erişimi gerekir.
+## Scope and recovery
 
-Proje dizininde PowerShell açın.
+WinGet downloads compatible packages on the destination and does not request upgrades. Internet access is needed for downloads even with USB. Installers, credentials, documents, licenses, extensions and browser profiles are excluded. Registry, shortcut and AppX matches are best effort. Local-only entries cannot be installed. Icons fall back to initials.
 
-~~~powershell
-cargo test
-cargo build --release
-.\target\release\ayna.exe
-~~~
+Supported settings include selected Windows appearance and Explorer options, Windows Terminal and Preview preferences, and editor settings for VS Code, Insiders, VSCodium, Cursor and Windsurf. See [the allowlist](src/settings.rs). Only saved values are sent. Transfers use ChaCha20-Poly1305 with a limit of 500 entries and 2 MB. Anyone with the code can create a package.
 
-Oluşan target\release\ayna.exe dosyasını iki bilgisayara kopyalayın. Normal kullanıcı olarak çalıştırın. Bazı kurucular yönetici onayı isteyebilir. Node.js yalnızca isteğe bağlı arayüz testi için gerekir (node test.cjs). GitHub Actions kullanıyorsanız, proje dosyaları depo kökünde olunca .github/workflows/windows.yml aynı testleri ve derlemeyi çalıştırarak EXE çıktısını saklar.
+Local backups in `%LOCALAPPDATA%\Syncle\Backups` are unencrypted and may contain sensitive settings. To restore an editor or terminal file, close the app and copy its backup over settings.json. Formatting and comments may be lost when merging. Windows backups contain previously present values only. Restore those manually using the HKCU paths in src/settings.rs. Partial failures do not roll back completed steps.
 
-## Kullanım
+## Development
 
-1. Kaynakta Gönder bölümünü açın. WinGet paketleri seçilebilir. Kimliği kontrol edin. Tümü düğmesi filtreler arasında geçer. Görünenleri seç yalnızca o anki filtredeki seçilebilir kayıtları etkiler. Windows tercihleri ayrı bir satırdır. Uygulama ayarları anahtarından bağımsızdır.
-2. Yerel ağ için hedefte Al → Yerel ağ → Kod oluştur yolunu izleyin. Özel IPv4 ağınızda TCP 42176 bağlantısına izin verilmelidir. Kodu yalnızca güvenilir kaynak cihazla paylaşın. Kaynakta Yerel ağ → Yükle ile IP/kod satırını eksiksiz girin. Kod tek kullanım için 180 saniye geçerlidir. VPN veya birden çok ağ bağdaştırıcısı yanlış IP seçimine neden olabilir.
-3. USB için kaynakta USB / Dosya → Yükle ile .ayna dosyasını kaydedin. Anahtarı ayrı ve güvenli bir kanaldan iletin. Hedefte Al → USB / Dosya → Dosya aç üzerinden anahtarı girip dosyayı seçin. Anahtar kaybolursa paketi yeniden oluşturun. Dosya ve anahtar tekrar kullanılabilir. İşiniz bitince koruyun veya silin.
-4. Hedefte uygulamaları kapatın. Kimlikleri ve değerleri kontrol edin. Yalnızca güvendiğiniz paketleri onaylayın. Onay tüm liste içindir. Değişiklik gerekiyorsa Vazgeç ile reddedip kaynaktan yeni liste gönderin. Onay, WinGet kaynak ve paket sözleşmelerinin kabulünü içerir. İlgili koşulları önceden winget show --id VideoLAN.VLC --exact --source winget gibi bir komutla her paket için inceleyin.
-5. Hedefte sonuçları satır satır izleyin. Kaynaktaki teslim bildirimi kurulum sonucu içermez. Tercihler için oturumu veya uygulamayı yeniden açmak gerekebilir.
+Use Windows x64, stable Rust MSVC, Visual Studio C++ build tools, Windows SDK, WebView2 and Node.js. Open ui/index.html to preview with sample data.
 
-## Kapsam
+```powershell
+node test.cjs
+cargo test --locked
+cargo build --release --locked
+.\target\release\syncle.exe
+```
 
-- WinGet export eşleşmeleri ile Windows kayıt defteri, Başlat menüsü ve geçerli kullanıcının AppX kayıtları taranır. Ek kayıtlar bilgi amaçlıdır. Mükerrer adlar olabilir. Taşınabilir uygulamalar, özel kurucular ve bazı Store paketleri eksik kalabilir. WinGet kaynağında eşleşmeyenler otomatik kurulmaz. Paket kimlikleri güvenli bir karakter alt kümesiyle sınırlıdır.
-- USB dosyası çevrimdışı kurucu içermez. WinGet hedefe uygun mevcut sürümü indirir. Kurulu sürümün yükseltilmesi istenmez. Kurulu paketler için ayarlar yine uygulanabilir. Sessiz kurulumu desteklemeyenler ve lisanslı uygulamalar ayrıca işlem gerektirebilir.
-- VS Code, VS Code Insiders, Cursor, VSCodium ve Windsurf için varsayılan kullanıcı settings.json dosyasındaki desteklenen yazı tipi, tema adı, girinti, satır numarası ve görünüm tercihleri aktarılır. Eklentiler ve özel temaların kendisi taşınmaz. Windows Terminal ve Preview için standart paket konumundaki sekme, tema ve kopyalama tercihleri desteklenir. Windows için açık/koyu görünüm, saydamlık, gizli dosya ve uzantı görünümü gibi değerler aktarılabilir. Tam izin listesi src/settings.rs içindedir. Yalnızca açıkça kaydedilmiş ve doğrulanmış değerler alınır. Destekli bir uygulamada değer bulunmayabilir.
-- Oturumlar, kişisel belgeler, parola depoları, tarayıcı profilleri, lisanslar, komutlar, sürücüler ve tüm AppData dizini aktarılmaz. İçerik ChaCha20-Poly1305 ile şifrelenir. Kodu bilen kişi paket oluşturabilir. Ağ teslim yanıtı cihaz kimliğini doğrulamaz. Paket üst sınırı 2 MB ve 500 satırdır.
-- Ayar birleştirmesi hedefteki diğer JSON alanlarını korumayı amaçlar. Yorumlar ve biçimlendirme kaybolur. Önceki yerel dosyanın tamamı ve mevcut desteklenen Windows değerleri %LOCALAPPDATA%\Ayna\Yedekler altında şifresiz saklanır. Bu yedekler özel veriler barındırabilir. Paylaşmayın. Geri dönmek için uygulamayı kapatıp ilgili yedeği özgün settings.json konumuna kopyalayın. Windows yedeği .reg değildir. src/settings.rs içindeki HKCU yollarında eski değerleri elle geri yükleyin. Önceden olmayan değerler yedekte yer almaz. Otomatik geri alma yoktur. Kısmi hata daha önce biten işlemleri geri çevirmez.
-
-## İlk cihaz testi
-
-İki temiz test hesabında önce yalnız bir paket seçin. Ağ aktarımını hedefte reddedip değişiklik olmadığını kontrol edin. Yeni kod ile onaylayın ve winget list ile doğrulayın. USB için yanlış anahtarı, değiştirilmiş dosyayı ve doğru anahtarı ayrı ayrı deneyin. Son olarak farklı yazı tipi değerleri olan iki düzenleyicide yedeği ve hedef tercihlerini kontrol edin.
-
-## Sürüm yönetimi
-
-Ana dal main. Yeni geliştirmeler için ayrı dal açın. Her değişiklikte testleri ve Windows derlemesini Actions bölümünden izleyin. Derleme çıktısındaki Cargo.lock dosyasını inceleyip ilk başarılı derlemeden sonra depoya ekleyin.
-
-Yeni bir sürüm için Cargo.toml ve tauri.conf.json içindeki sürüm numaralarını birlikte güncelleyin. CHANGELOG.md dosyasına değişiklikleri yazın. main dalında Actions → Windows → Run workflow altında yayımlama kutusunu seçin. Alternatif olarak aynı sürümün başına v ekleyip Git etiketi gönderin. İki yöntemi aynı sürüm için birlikte kullanmayın.
-
-Örneğin v0.1.0-alpha.1 ön sürümdür. Sonraki deneme v0.1.0-alpha.2 olabilir. v0.1.0 kararlı sürüm olarak yayımlanır. Test veya derleme başarısız olursa sürüm oluşturulmaz. EXE imzasızdır. İndirdiğiniz dosyanın özetini Get-FileHash ile SHA256SUMS.txt dosyasına karşı kontrol edin.
+Keep Cargo and Tauri versions aligned. Update CHANGELOG.md and RELEASE.md before tagging. The Windows workflow tests and builds the executable, then publishes on a version tag or a manual main run with publishing enabled. Use only one release method.

@@ -1,0 +1,13 @@
+/target/
+/dist/
+*.ayna
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+/gen/
+/.idea/
+/.vscode/
+Thumbs.db
+*.log

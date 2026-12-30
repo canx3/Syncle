@@ -1,0 +1,29 @@
+{
+  "productName": "Ayna",
+  "version": "0.1.0",
+  "identifier": "dev.ayna.transfer",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Ayna",
+        "width": 1030,
+        "height": 780,
+        "minWidth": 780,
+        "minHeight": 620
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

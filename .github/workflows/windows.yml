@@ -1,0 +1,77 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Testlerden sonra Windows sürümünü yayımla'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sürüm numaralarını doğrula
+        id: check
+        shell: pwsh
+        run: |
+          $version = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?$') { throw 'Geçersiz sürüm' }
+          $manifest = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
+          if ($manifest.packages[0].version -cne $version) { throw 'Cargo ve Tauri sürümleri farklı' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Etiket farklı' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: node test.cjs
+      - run: cargo test
+      - run: cargo build --release --locked
+      - name: EXE ve SHA-256 dosyasını hazırla
+        shell: pwsh
+        run: |
+          $file = 'Ayna-Windows-x64.exe'
+          Copy-Item target/release/ayna.exe $file
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $file" | Set-Content -Encoding ascii SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ayna-Windows-x64
+          path: |
+            Ayna-Windows-x64.exe
+            SHA256SUMS.txt
+            Cargo.lock
+          if-no-files-found: error
+  release:
+    needs: build
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Ayna-Windows-x64
+      - name: GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then flags+=(--verify-tag); fi
+          gh release create "v$VERSION" Ayna-Windows-x64.exe SHA256SUMS.txt Cargo.lock \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Ayna v$VERSION" --generate-notes "${flags[@]}"

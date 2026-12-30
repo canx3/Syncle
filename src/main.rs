@@ -84,6 +84,12 @@ fn winget() -> Res<Command> {
         std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?,
     )
     .join(r"Microsoft\WindowsApps\winget.exe");
+    if !path.exists() {
+        return Err(
+            "WinGet unavailable. Check App Installer and the winget alias in Windows settings."
+                .into(),
+        );
+    }
     Ok(command(path.to_str().ok_or("WinGet not found")?))
 }
 fn packages() -> Res<Vec<String>> {
@@ -155,7 +161,12 @@ fn scan_inventory() -> Res<serde_json::Value> {
         .ok()
         .and_then(|o| serde_json::from_slice::<Vec<serde_json::Value>>(&o.stdout).ok());
     let result = packages();
-    let warning = result.as_ref().err().cloned();
+    let warning = match &result {
+        Ok(ids) if ids.is_empty() => {
+            Some("No WinGet matches found. Check winget list in a terminal.".to_string())
+        }
+        _ => result.as_ref().err().cloned(),
+    };
     let mut ids = result.unwrap_or_default();
     ids.insert(0, WIN.into());
     let supported: Vec<_> = ids

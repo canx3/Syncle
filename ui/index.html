@@ -1,17 +1,19 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ayna</title><link rel="stylesheet" href="style.css">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syncle</title><link rel="stylesheet" href="style.css">
 <main>
-<header><div class="brand"><svg viewBox="0 0 40 40" style="stroke-width:4"><circle cx="14" cy="20" r="11" stroke="#4355e3"/><circle cx="26" cy="20" r="11" stroke="#129ab5"/></svg>Ayna</div>
-<nav><button id="out" class="active">Gönder</button><button id="into">Al</button></nav>
-<span class="badge" id="mode">Önizleme · Örnek veriler</span></header>
-<div class="line"><div><h1 id="heading">Uygulamaları seç</h1><p id="hint">Diğer bilgisayara kurmak istediklerini işaretle.</p></div>
-<nav id="routes"><button class="active" id="lan"><svg viewBox="0 0 24 24"><path d="M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M12 20h.1"/></svg>Yerel ağ</button><button id="usb"><svg viewBox="0 0 24 24"><path d="M6 9h12v9q0 4-6 4t-6-4zM9 9V2h6v7M12 5v1"/></svg>USB / Dosya</button></nav></div>
+<header><div class="brand"><img src="logo.png" alt="">Syncle</div>
+<nav><button id="out" class="active">Send</button><button id="into">Receive</button></nav>
+<div class="tools"><small id="mode">Preview</small><nav id="theme"><button id="light" title="Light theme" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button><button id="dark" title="Dark theme" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg></button></nav></div></header>
+<div class="line"><div><h1 id="heading">Select apps</h1><p id="hint">Choose what to install on the other PC.</p></div>
+<nav id="routes"><button class="active" id="lan"><svg viewBox="0 0 24 24"><path d="M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M12 20h.1"/></svg>Local Network</button><button id="usb"><svg viewBox="0 0 24 24"><path d="M6 9h12v9q0 4-6 4t-6-4zM9 9V2h6v7M12 5v1"/></svg>USB</button></nav></div>
 <section id="send">
-<div class="bar"><label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="query" placeholder="Uygulama ara" aria-label="Uygulama ara"></label>
-<button id="filter" class="plain">Tümü</button><label class="switch"><input type="checkbox" id="all">Görünenleri seç</label><button class="plain" id="refresh" title="Yenile" aria-label="Yenile"><svg viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 20 15M20 4v6h-6"/></svg></button></div>
+<div class="bar"><label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="query" placeholder="Search apps" aria-label="Search apps"></label>
+<button id="filter" class="plain">All</button><label class="switch"><input type="checkbox" id="all">Select visible</label><button class="plain" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 20 15M20 4v6h-6"/></svg></button></div>
 <div id="list"></div>
-<footer><div><strong id="count"></strong><p id="summary"></p></div><label class="switch"><input type="checkbox" checked id="prefs">Uygulama ayarlarını dahil et</label><button id="go" class="primary">Yükle <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></footer></section>
-<section hidden id="receive"><h2 id="title"></h2><p id="help"></p><code id="token"></code><div id="inbox"></div><div class="line"><button class="soft" id="cancel">Vazgeç</button><button id="action" class="primary"></button></div></section>
+<footer><div><strong id="count"></strong><p id="summary"></p></div><label class="switch"><input type="checkbox" checked id="prefs">Include app settings</label><button id="go" class="primary"><span id="verb">Send</span> <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></footer></section>
+<section hidden id="receive"><h2 id="title"></h2><p id="help"></p><code id="token"></code><div id="inbox"></div><div class="line"><button class="soft" id="cancel">Cancel</button><button id="action" class="primary"></button></div></section>
 <div id="note" role="status"></div>
 </main>
-<dialog id="modal"><h2 id="question"></h2><p id="desc"></p><input type="text" id="secret" autocomplete="off" spellcheck="false" aria-label="Aktarım kodu"><div class="line"><button id="close">İptal</button><button class="primary" id="ok">Gönder</button></div></dialog>
+<dialog id="modal"><h2 id="question"></h2><p id="desc"></p><input type="text" id="secret" autocomplete="off" spellcheck="false" aria-label="Transfer code"><div class="line"><button id="close">Cancel</button><button class="primary" id="ok">Send</button></div></dialog>
+<div hidden id="menu"><button id="files">Open file location</button><button id="settings">Open settings location</button><button id="details">Application details</button><button id="copy">Copy package ID</button></div>
+<dialog id="detail"><h2>Application details</h2><p id="fields"></p><button class="primary" id="done">Done</button></dialog>
 <script src="app.js"></script></html>

@@ -1,4 +1,4 @@
-# Ayna 0.1 • Windows 10/11
+# Ayna 0.1.0-alpha.1 • Windows 10/11
 
 Türkçe, tek seferlik uygulama ve tercih aktarımı. Rust ve Tauri 2 kullanır. Arayüz HTML, CSS ve JavaScript ile yazıldı. Bulut hesabı veya kalıcı arka plan hizmeti yoktur. Bu bir geliştirme sürümüdür. Rust derlemesi ve cihazlar arası deneme henüz doğrulanmadı. Önce iki test hesabında deneyin.
 
@@ -17,7 +17,7 @@ cargo build --release
 .\target\release\ayna.exe
 ~~~
 
-Oluşan target\release\ayna.exe dosyasını iki bilgisayara kopyalayın. Normal kullanıcı olarak çalıştırın. Bazı kurucular yönetici onayı isteyebilir. Node.js yalnızca isteğe bağlı arayüz testi için gerekir (node test.cjs). GitHub Actions kullanıyorsanız, proje dosyaları depo kökünde olunca .github/workflows/windows.yml aynı testleri ve derlemeyi çalıştırarak EXE çıktısını saklar. Bu proje herhangi bir depoya yüklenmedi.
+Oluşan target\release\ayna.exe dosyasını iki bilgisayara kopyalayın. Normal kullanıcı olarak çalıştırın. Bazı kurucular yönetici onayı isteyebilir. Node.js yalnızca isteğe bağlı arayüz testi için gerekir (node test.cjs). GitHub Actions kullanıyorsanız, proje dosyaları depo kökünde olunca .github/workflows/windows.yml aynı testleri ve derlemeyi çalıştırarak EXE çıktısını saklar.
 
 ## Kullanım
 
@@ -38,3 +38,11 @@ Oluşan target\release\ayna.exe dosyasını iki bilgisayara kopyalayın. Normal 
 ## İlk cihaz testi
 
 İki temiz test hesabında önce yalnız bir paket seçin. Ağ aktarımını hedefte reddedip değişiklik olmadığını kontrol edin. Yeni kod ile onaylayın ve winget list ile doğrulayın. USB için yanlış anahtarı, değiştirilmiş dosyayı ve doğru anahtarı ayrı ayrı deneyin. Son olarak farklı yazı tipi değerleri olan iki düzenleyicide yedeği ve hedef tercihlerini kontrol edin.
+
+## Sürüm yönetimi
+
+Ana dal main. Yeni geliştirmeler için ayrı dal açın. Her değişiklikte testleri ve Windows derlemesini Actions bölümünden izleyin. Derleme çıktısındaki Cargo.lock dosyasını inceleyip ilk başarılı derlemeden sonra depoya ekleyin.
+
+Yeni bir sürüm için Cargo.toml ve tauri.conf.json içindeki sürüm numaralarını birlikte güncelleyin. CHANGELOG.md dosyasına değişiklikleri yazın. main dalında Actions → Windows → Run workflow altında yayımlama kutusunu seçin. Alternatif olarak aynı sürümün başına v ekleyip Git etiketi gönderin. İki yöntemi aynı sürüm için birlikte kullanmayın.
+
+Örneğin v0.1.0-alpha.1 ön sürümdür. Sonraki deneme v0.1.0-alpha.2 olabilir. v0.1.0 kararlı sürüm olarak yayımlanır. Test veya derleme başarısız olursa sürüm oluşturulmaz. EXE imzasızdır. İndirdiğiniz dosyanın özetini Get-FileHash ile SHA256SUMS.txt dosyasına karşı kontrol edin.

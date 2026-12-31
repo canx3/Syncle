@@ -29,6 +29,8 @@ Primary buttons and active tabs follow the Windows accent color. Label contrast 
 
 ## Animations implemented locally
 
+- [x] Stretch the active arrow from its bend during acceleration.
+
 Keep the current visual style. Prioritize the two navigation controls.
 
 - [x] Slide the Windows accent highlight between **Send** and **Receive** and between **Local Network** and **USB**. Let it stretch slightly, then settle with a gentle spring over about 300 ms. Blend the label and icon colors during the transition.

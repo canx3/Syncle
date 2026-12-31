@@ -491,8 +491,8 @@ function motion(state){
  if(state===motionState)return;
  const moving=$(motionState==='send'?'upper':'lower');
  if((motionState==='send'||motionState==='receive')&&window.getComputedStyle&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
- const x=window.getComputedStyle(moving).translate;
- moving.animate([{translate:x},{translate:'0px'}],{duration:180,easing:'ease-out'});
+ const x=window.getComputedStyle(moving).transform;
+ moving.animate([{transform:x},{transform:'none'}],{duration:180,easing:'ease-out'});
  }
  motionState=state;
  $('mark').className=state;

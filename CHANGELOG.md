@@ -23,6 +23,8 @@
 
 #### Appearance
 
+- Stretch the moving arrow from its bend as it accelerates and keep the center stroke intact.
+
 - Use the Windows accent color for active tabs and primary buttons. Both themes now have more compact app rows, a top connection bar and a white Windows app icon.
 - Animate the active tab and the Syncle arrow for the transfer direction. Add feedback for connection attempts, errors, button presses, selections, dialogs and theme changes. Respect reduced-motion preferences.
 

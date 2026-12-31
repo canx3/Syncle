@@ -79,16 +79,14 @@ progress{accent-color:var(--accent);width:35%}
 :root :is(#direction,#routes) button.active{background:transparent;color:var(--ink)}
 #mark{position:relative;width:42px;height:32px;justify-self:center}
 #mark i{position:absolute;inset:-5px 0;background:center/contain no-repeat url(logo.png);transition:translate .22s ease-out}
-#upper{clip-path:polygon(0 0,100% 0,100% 44%,0 44%)}
-#lower{clip-path:polygon(0 44%,100% 44%,100% 100%,0 100%)}
-#mark.send #upper,#mark.receive #lower{animation:arrow 1.15s infinite;--dx:1}
-#mark.receive #lower{--dx:-1}
-#mark.error{animation:shake .32s}
+/* Keep the joined spine intact while the arrow stretches outward. */
+#mark.send #upper,#mark.receive #lower{animation:arrow 1.15s infinite;--dx:1;transform-origin:20% center}
+#mark.receive #lower{--dx:-1;transform-origin:80% center}
 @keyframes arrow{
- 0%,100%{translate:0}
- 20%{translate:calc(-2px * var(--dx))}
- 52%{translate:calc(7px * var(--dx))}
- 76%{translate:calc(-.6px * var(--dx))}
+ 0%,100%{transform:none}
+ 23%{transform:scaleX(.91);animation-timing-function:cubic-bezier(.55,0,.94,.45)}
+ 51%{transform:scaleX(1.48);animation-timing-function:ease-out}
+ 79%{transform:scaleX(.98)}
 }
 @keyframes shake{25%,75%{translate:-3px}50%{translate:3px}}
 #status.connecting::before{background:var(--accent);animation:pulse .75s infinite alternate}
@@ -108,15 +106,18 @@ button:active:not(:disabled){scale:.96;transition-duration:80ms}
 #meter button{border:1px solid var(--edge)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}button:active:not(:disabled){scale:1}}
 
-#mark.send::before,#mark.receive::before{
- content:"";position:absolute;inset:-5px 0;background:center/contain no-repeat url(logo.png);opacity:0;
- filter:url(#tint);clip-path:inset(0 0 56%);animation:trail 1.15s infinite
-}
-#mark.receive::before{clip-path:inset(44% 0 0)}
-@keyframes trail{30%,74%{opacity:0}52%{opacity:.32}}
-
 [data-theme=dark] #mark i{filter:invert(1)}
 #connection button,#meter button{color:var(--text)}
 #tint feFlood{flood-color:var(--accent)}
 :root:not(.blend) button{transition:scale .28s cubic-bezier(.2,.85,.3,1.6)}
 :root:not(.blend) nav button{transition:color .2s,scale .28s cubic-bezier(.2,.85,.3,1.6)}
+#upper{clip-path:inset(0 0 55% 0)}
+#lower{clip-path:inset(45% 0 0 0)}
+#mark.receive #upper{clip-path:inset(0 0 36% 0)}
+#mark.receive #lower{clip-path:inset(64% 0 0 0)}
+#mark.send::before,#mark.receive::before{
+ content:"";position:absolute;inset:-5px 0;background:center/contain no-repeat url(logo.png);
+ filter:url(#tint);clip-path:inset(0 0 55%);animation:trail 1.15s infinite
+}
+#mark.receive::before{clip-path:inset(64% 0 0)}
+@keyframes trail{0%,30%,74%,100%{opacity:0}51%{opacity:.38}}

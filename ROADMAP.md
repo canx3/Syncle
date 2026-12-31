@@ -1,0 +1,80 @@
+# Syncle roadmap
+
+See the [changelog](CHANGELOG.md#unreleased) for completed changes by date. Checked items below are implemented locally unless marked as published.
+
+## Transfer queue implemented locally
+
+- [x] Show both PCs the current item, queued and completed items, overall progress, transfer speed and estimated time remaining. Support manual pause and resume.
+- [x] Pause the queue on connection loss. After reconnecting, resume at the interrupted app. Check which installation and settings steps succeeded, retry the unfinished step from the beginning and skip completed work. Preserve the recipient's approval and exclusions.
+- [x] Restart an interrupted file from byte zero and skip completed files.
+- [x] Test disconnects during file transfer, installation and settings application. Verify that completed items stay complete and each remaining item runs once. Covered by loopback and simulated app steps. Physical tests are pending.
+
+## Implemented locally for a future release
+
+- [x] Preview each app on the destination before approval. Show whether it will be installed, is already installed, or will only receive settings. Let the recipient remove individual entries.
+- [x] Save named profiles of selected apps and settings for reuse.
+- [x] Show the connected PC's name, remember multiple paired PCs and let users forget each PC individually.
+- [x] Retry failed items without repeating successful installations or settings changes.
+- [x] List settings backups by date and app and let users restore selected settings.
+- [x] Build support for transferring user-selected files between PCs. Let the recipient choose a destination folder and check required and available space before transfer. Skip verified complete files and restart interrupted files from zero.
+
+## Theme implemented locally
+
+Primary buttons and active tabs follow the Windows accent color. Label contrast adapts in both themes.
+
+- [x] Use off-white and charcoal backgrounds with less blur and fewer gradients.
+- [x] Show the connection status and paired PC name in the top bar. Open connection controls from the PC name.
+- [x] Make app rows more compact, align icons and names, and mark apps that include settings instead of repeating the **App only** label.
+- [x] Use the arrows from the Syncle logo in the transfer progress indicator.
+
+## Animations implemented locally
+
+Keep the current visual style. Prioritize the two navigation controls.
+
+- [x] Slide the Windows accent highlight between **Send** and **Receive** and between **Local Network** and **USB**. Let it stretch slightly, then settle with a gentle spring over about 300 ms. Blend the label and icon colors during the transition.
+- [x] Place the Syncle logo between **Send** and **Receive**. Keep both arrows still when idle. During app and file transfers, animate the upper arrow to the right when sending and the lower arrow to the left when receiving. Keep the other arrow still.
+- [x] Give the moving arrow a slight pullback before it accelerates, with a short trail in the Windows accent color. Repeat while transferring, ease back into place on completion and briefly shake the logo on error.
+- [x] Let buttons shrink slightly on press and spring back on release. Fade app row backgrounds as selection changes.
+- [x] Pulse the status dot while connecting. Gently scale and fade dialogs into view. Blend colors when switching between light and dark themes.
+
+## v0.1.0-alpha.3 planning
+
+Checked items are implemented locally. The published baseline is [v0.1.0-alpha.2](CHANGELOG.md).
+
+### Agreed changes
+
+- [x] Hide all **Local only** entries. Remove the corresponding filter and counts. Keep native metadata available for matching transferable apps. If WinGet fails, explain why the list is empty.
+- [x] Make the Windows app icon white while retaining the current arrow shape.
+
+#### LAN pairing and connection
+
+- [x] Let users pair two PCs with a six-digit code such as `482731` instead of entering an IP address and a long key.
+- [x] Remember paired PCs across app restarts so subsequent transfers require no new code.
+- [x] Show **Connected** or **Disconnected** in the app and let users disconnect and reconnect manually.
+- [x] Preserve the security of encrypted LAN transfers when using the short pairing code and reconnecting paired PCs.
+
+### Reported issues to investigate
+
+- [x] Check why unwanted entries such as 28000, PawnIO, Calculator and Clipchamp appear. Determine which remain after hiding unmatched records. Verify package IDs before adding exclusions.
+  - WinGet exported 37 IDs here, including `Microsoft.WindowsSDK.10.0.28000` and `namazso.PawnIO`. Both are now excluded by exact ID. Calculator and Clipchamp were absent from the export.
+- [x] Keep initials visible until a valid icon loads.
+- [ ] Reproduce the original broken icons in WebView2. All 54 sampled icons decoded on this machine.
+
+### Open design questions
+
+- Should Outlook, Visual Studio Community and other optional apps remain visible when WinGet can install them?
+- Would categories improve the shorter list? No category scheme has been approved.
+- The local white icon retains transparency. Should it use a contrasting background? Check visibility on both light and dark Windows surfaces.
+
+### Verification before release
+
+- [ ] Test multiple saved PCs and forgetting a peer across restarts. Interrupt a batch on two PCs, reconnect and verify that only the interrupted file restarts from zero. Check insufficient space and conflicting names.
+- [ ] Confirm profile reuse, receiver exclusions, settings-only retries and selective backup restore with live apps. Check Windows accent changes while Syncle is open.
+
+Local tests cover incorrect codes, DPAPI round trips, TCP disconnect, three consecutive loopback transfers before and after reconnect, and separate UI reviews with demo data. Physical two-PC checks remain pending.
+
+- [ ] Check actual WinGet matches, duplicate handling, search, selection and the separate Windows preferences entry.
+- [ ] Check both themes, saved preference, context menu and icon visibility.
+- [ ] Test LAN and USB with two test PCs. Verify cancellation, approval, legacy file import, installation and settings backups.
+- [ ] Send several LAN transfers in a row between the same paired PCs. Verify that each transfer gets its own destination review and no new pairing code is required. Repeat after a manual disconnect and reconnect and after restarting the app. Check the displayed connection status at each step.
+- [x] Run the checks in [PROJECT.md](PROJECT.md). UI, inventory, ten Rust tests and locked build passed locally. Physical and live checks above remain pending.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### 2026-12-31
+## Syncle v0.1.0-alpha.4 — 2026-12-31
 
 - Choose Windows preferences individually and compare current and incoming values. Review taskbar End task, appearance, Explorer, input settings and an optional desktop picture. Back up selected values before applying them.
 

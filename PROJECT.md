@@ -4,11 +4,11 @@ Syncle helps users set up another Windows PC by sending WinGet package IDs and s
 
 ## Current baseline
 
-- [v0.1.0-alpha.3](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.3) is the published private prerelease. The executable is unsigned.
-- Local checks passed for the UI, Windows inventory, thirteen Rust tests and the release build. The user confirmed WinGet is installed. Live installation and end-to-end transfers between two PCs remain unverified.
+- [v0.1.0-alpha.4](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.4) is the public prerelease. The executable is unsigned.
+- Local checks passed for the UI, Windows inventory, fifteen Rust tests and the release build. The user confirmed WinGet is installed. Live installation and end-to-end transfers between two PCs remain unverified.
 - See [ROADMAP.md](ROADMAP.md) for remaining physical tests.
 
-## Local alpha.3 build
+## Local alpha.4 build
 
 See [Changelog](CHANGELOG.md) for dated product changes and [ROADMAP.md](ROADMAP.md) for decisions and remaining checks.
 
@@ -18,7 +18,7 @@ Paired computers exchange display names after key confirmation. App review uses 
 
 The receiver reports package IDs and step states over authenticated frames. Sender acknowledgments carry pause requests and a single optional additional plan. Each plan has its own inbox entry and review. Discovery distinguishes reconnects from initial pairing. Approved reviews reconnect with the saved peer and withhold readiness until a new transfer is requested. Installation and settings use separate commands against the same pending item. File peers exchange pause and cancellation commands at 8 MiB intervals and before committing the file. The original paths and destination stay local. A batch nonce, offer digest and peer identity bind the in-memory folder approval. Incomplete temporary files are discarded. Complete files are checked by size and SHA-256.
 
-Local checks passed for the UI, inventory, thirteen Rust tests including the manual timing comparison and the locked release build. Loopback tests cover a dropped file block, restart from zero, completed-file skipping and queue acknowledgments. UI tests simulate connection loss during successful and failed installation and settings steps. Can observed app progress and partial ZIP transfer on two PCs before alpha.3. Physical two-PC reconnects, end-to-end transfer timing, live installation and settings restoration on alpha.3 still need verification.
+Local checks passed for the UI, inventory, fifteen Rust tests including the manual timing comparison and the locked release build. Loopback tests cover a dropped file block, restart from zero, completed-file skipping and queue acknowledgments. UI tests simulate connection loss during successful and failed installation and settings steps. Can observed app progress and partial ZIP transfer on two PCs before alpha.4. Physical two-PC reconnects, end-to-end transfer timing, live installation and settings restoration on alpha.4 still need verification.
 
 ## Windows preference review
 

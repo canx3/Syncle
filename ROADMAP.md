@@ -2,7 +2,7 @@
 
 See the [changelog](CHANGELOG.md) for completed changes by date. Checked items below are implemented locally unless marked as published.
 
-## Agreed after alpha.3
+## Alpha.4 changes and remaining checks
 
 - [x] Animate the upper arrow toward Receive and the lower arrow toward Send.
 - [ ] Verify consent, actual taskbar behavior, wallpaper position and backup restore on two Windows accounts.

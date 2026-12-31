@@ -3482,7 +3482,7 @@ dependencies = [
 
 [[package]]
 name = "syncle"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",

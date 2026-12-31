@@ -428,7 +428,7 @@ pub fn connect(code: String, peer: String) -> Res<()> {
             }
         }
     }
-    Err(if password.len()==32{"No saved PC found. On the destination, select this PC and choose Receive → Reconnect. Use alpha.3 on both PCs."}else{"No receiver found. Choose Receive → Generate code on the destination. Use alpha.3 on both PCs."}.into())
+    Err(if password.len()==32{"No saved PC found. On the destination, select this PC and choose Receive → Reconnect. Use alpha.4 on both PCs."}else{"No receiver found. Choose Receive → Generate code on the destination. Use alpha.4 on both PCs."}.into())
 }
 impl Listener {
     fn accept(&self, resuming: bool) -> Res<Option<State>> {

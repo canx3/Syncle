@@ -2,7 +2,7 @@
 
 Move your app selection and supported settings to another Windows PC. Review the changes on the receiving PC before installation. You can also send files directly over your local network.
 
-[Download the Windows x64 prerelease](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.3) · [Release notes](RELEASE.md) · [Changelog](CHANGELOG.md)
+[Download the Windows x64 prerelease](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.4) · [Release notes](RELEASE.md) · [Changelog](CHANGELOG.md)
 
 ## How Syncle works
 
@@ -21,7 +21,7 @@ For example, choosing Firefox sends its package ID. The destination downloads Fi
 
 Choose **Send files** for documents, ZIP archives and other files. The receiver reviews the names and selects a folder. Syncle verifies each file with SHA-256 before saving it.
 
-The alpha.3 executable is unsigned. Compare its SHA-256 hash with the release checksum. Use the same build on both PCs and protect pairing codes, USB keys and local backups.
+The alpha.4 executable is unsigned. Compare its SHA-256 hash with the release checksum. Use the same build on both PCs and protect pairing codes, USB keys and local backups.
 
 ## First transfer
 
@@ -49,7 +49,7 @@ If the connection drops during an approved app transfer, leave both windows open
 
 ## Repeat transfers
 
-After approval and installation, select **New transfer** on the destination. Canceling a review also makes a connected receiver ready again. Each transfer requires separate approval. **Disconnect** closes the connection and clears the pending review. To resume after disconnecting or restarting, choose **Receive → Reconnect** on the destination, then **Reconnect** on the sender. Click the connection status while disconnected to select or forget a saved PC. Syncle remembers the last selection. If multiple PCs have the same name, select the matching five-character pairing suffix on both sides. Both PCs must use alpha.3. Forgetting a PC removes its local entry. The other PC keeps its own copy until removed.
+After approval and installation, select **New transfer** on the destination. Canceling a review also makes a connected receiver ready again. Each transfer requires separate approval. **Disconnect** closes the connection and clears the pending review. To resume after disconnecting or restarting, choose **Receive → Reconnect** on the destination, then **Reconnect** on the sender. Click the connection status while disconnected to select or forget a saved PC. Syncle remembers the last selection. If multiple PCs have the same name, select the matching five-character pairing suffix on both sides. Both PCs must use alpha.4. Forgetting a PC removes its local entry. The other PC keeps its own copy until removed.
 
 ## Profiles and appearance
 

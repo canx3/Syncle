@@ -132,3 +132,19 @@ button:active:not(:disabled){scale:.96;transition-duration:80ms}
 #inbox .option{background:var(--card)}
 
 .manualHint{padding:8px 14px;font-size:13px}
+
+.preference{display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid var(--edge);font-size:13px}
+.preference small{display:block;margin-top:3px}
+.preference:has(:disabled){opacity:.65}
+.previewPicture{display:inline-block;max-width:44%;max-height:88px;object-fit:contain;margin:6px 6px 0 0}
+#options>.primary:last-child{position:sticky;bottom:0;z-index:1}
+#inbox .row:has(.preference){align-items:flex-start}
+#inbox .info:has(.preference){overflow:visible;white-space:normal}
+
+#inbox .info>.preference{display:flex;white-space:normal;overflow-wrap:anywhere}
+#inbox .info>.preference span{min-width:0;flex:1}
+#inbox .info>.preference small{color:var(--muted)}
+#options .preference{cursor:pointer}
+#options .preference span{flex:1;min-width:0}
+
+.swatch{display:inline-block;border:1px solid var(--edge);border-radius:4px;width:16px;height:16px;margin-left:8px;vertical-align:middle}

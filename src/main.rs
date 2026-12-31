@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod desktop;
 mod lan;
 mod settings;
 mod transport;
@@ -207,7 +208,17 @@ fn scan_inventory() -> Res<serde_json::Value> {
     )
 }
 #[tauri::command]
-async fn transfer(ids: Vec<String>, settings_on: bool, usb: bool, queued: bool) -> Res<String> {
+async fn windows_choices() -> Res<Prefs> {
+    worker(|| settings::collect(WIN)).await
+}
+#[tauri::command]
+async fn transfer(
+    ids: Vec<String>,
+    settings_on: bool,
+    usb: bool,
+    queued: bool,
+    windows: Option<Prefs>,
+) -> Res<String> {
     worker(move || {
         let available = IDS.lock().unwrap().clone();
         let mut items = vec![];
@@ -215,7 +226,9 @@ async fn transfer(ids: Vec<String>, settings_on: bool, usb: bool, queued: bool) 
             if !available.contains(&id) {
                 return Err("Refresh the app list".into());
             }
-            let prefs = if settings_on || id == WIN {
+            let prefs = if id == WIN {
+                windows.clone().ok_or("Review Windows preferences first")?
+            } else if settings_on {
                 settings::collect(&id).map_err(|e| format!("{id} - {e}"))?
             } else {
                 Prefs::new()
@@ -314,7 +327,13 @@ fn install(i: &Item) -> Res<String> {
     .into())
 }
 #[tauri::command]
-async fn approve(id: String, settings: bool, recheck: bool, batch: usize) -> Res<String> {
+async fn approve(
+    id: String,
+    settings: bool,
+    recheck: bool,
+    batch: usize,
+    keys: Option<Vec<String>>,
+) -> Res<String> {
     worker(move || {
         let entry = INBOX
             .lock()
@@ -339,8 +358,16 @@ async fn approve(id: String, settings: bool, recheck: bool, batch: usize) -> Res
             {
                 return Err("Install first".into());
             }
-            settings::apply(item).map_err(|e| format!("Settings error - {e}"))?;
-            format!("{} settings applied", item.prefs.len())
+            let mut chosen = item.clone();
+            if id == WIN {
+                let keys = keys.ok_or("Select preferences")?;
+                chosen.prefs.retain(|k, _| keys.contains(k));
+                if chosen.prefs.is_empty() {
+                    return Err("Select preferences".into());
+                }
+            }
+            settings::apply(&chosen).map_err(|e| format!("Settings error - {e}"))?;
+            format!("{} settings applied", chosen.prefs.len())
         } else {
             if recheck
                 && packages()?
@@ -451,6 +478,7 @@ fn main() {
             restore,
             open_location,
             scan,
+            windows_choices,
             transfer,
             listen,
             connect,

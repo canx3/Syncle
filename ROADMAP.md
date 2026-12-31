@@ -5,7 +5,8 @@ See the [changelog](CHANGELOG.md) for completed changes by date. Checked items b
 ## Agreed after alpha.3
 
 - [x] Animate the upper arrow toward Receive and the lower arrow toward Send.
-- [ ] Select Windows preferences individually, compare destination values, skip unsupported preferences and back up changes.
+- [ ] Verify consent, actual taskbar behavior, wallpaper position and backup restore on two Windows accounts.
+- [x] Select Windows preferences individually, compare destination values, skip unsupported preferences and back up changes.
 - [x] Show unmatched registered desktop apps in a separate Manual setup view.
 
 ## Alpha.3 LAN changes

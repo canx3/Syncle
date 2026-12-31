@@ -51,7 +51,7 @@ function render(){
  box.type='checkbox';box.disabled=!a.id;box.checked=selected.has(a.id);
  box.onchange=()=>{if(box.checked)selected.add(a.id);else selected.delete(a.id);filter===1?render():update()};
  const tile=element('span','tile',a.name.slice(0,1).toUpperCase());tile.style.background=colors[a.color%colors.length];
- const info=element('div','info','');info.append(element('b','',a.name),element('small','',a.id===win?'Theme, transparency and File Explorer':a.manual?[a.publisher,a.version].filter(Boolean).join(' · '):a.id));
+ const info=element('div','info','');info.append(element('b','',a.name),element('small','',a.id===win?'Choose individual settings before sending':a.manual?[a.publisher,a.version].filter(Boolean).join(' · '):a.id));
  const prefs=a.id===win||a.support&&$('prefs').checked;
  row.append(box,tile,info);
  if(a.manual)row.append(element('span','badge','Manual setup'));
@@ -157,15 +157,88 @@ function modal(title,desc,button,callback,value=''){
 }
 $('close').onclick=()=>$('modal').close();
 $('secret').onkeydown=e=>{if(e.key==='Enter')$('ok').click()};
-function transfer(code){
+const labels={
+ ScrollDirection:'Precision touchpad · Scrolling direction',
+ AppsUseLightTheme:'App theme',SystemUsesLightTheme:'Windows theme',EnableTransparency:'Transparency',
+ TaskbarEndTask:'Taskbar · End task',TaskbarAl:'Taskbar alignment',AutoHide:'Auto-hide taskbar',
+ HideIcons:'Hide desktop icons',Wallpaper:'Desktop picture',BackgroundFit:'Picture position',
+ AccentColor:'Window accent',ColorPrevalence:'Accent on window borders',StartColorPrevalence:'Accent on Start and taskbar',
+ Animations:'Client area animations',HideFileExt:'Hide file extensions',Hidden:'Hidden files',
+ ShowStatusBar:'Explorer status bar',ShowFullPath:'Full path in title bar',LaunchTo:'Open Explorer to',
+ AutoCheckSelect:'Item check boxes',MouseSpeed:'Pointer speed',WheelLines:'Lines per wheel notch',
+ KeyboardSpeed:'Keyboard repeat speed',KeyboardDelay:'Keyboard repeat delay'
+};
+const choices={
+ ScrollDirection:['Down motion scrolls up','Down motion scrolls down'],
+ AppsUseLightTheme:['Dark','Light'],SystemUsesLightTheme:['Dark','Light'],TaskbarAl:['Left','Center'],
+ Hidden:['','Show','Hide'],LaunchTo:['','This PC','Home'],
+ BackgroundFit:{0:'Center',1:'Tile',2:'Stretch',6:'Fit',10:'Fill',22:'Span'}
+};
+function prefText(key,value){
+ if(key==='Wallpaper')return Math.ceil(value.length*.75/1024)+' KiB JPEG';
+ if(key==='AccentColor')return '#'+[0,8,16].map(n=>((value>>>n)&255).toString(16).padStart(2,'0')).join('');
+ if(choices[key])return choices[key][value]??String(value);
+ if(['MouseSpeed','WheelLines','KeyboardSpeed','KeyboardDelay'].includes(key))return String(value);
+ return value?'On':'Off';
+}
+function picture(value){
+ const img=element('img','previewPicture','');
+ img.src='data:image/jpeg;base64,'+value;
+ img.alt='Wallpaper preview';
+ return img;
+}
+function preferenceRow(parent,key,value,local,checked){
+ const row=element('label','preference','');
+ const box=element('input','','');box.type='checkbox';
+ const supported=!local||Object.hasOwn(local,key);
+ box.disabled=!supported;box.checked=supported&&checked;
+ const info=element('span','',labels[key]||key);
+ if(key==='Wallpaper'&&local)info.append(element('small','','Current picture → Incoming picture'));
+ if(key==='AccentColor'){
+ const swatch=element('span','swatch','');
+ swatch.style.background=prefText(key,value);
+ info.append(swatch);
+ }
+ const before=local&&supported?prefText(key,local[key])+' → ':'';
+ info.append(element('small','',before+prefText(key,value)+(supported?'':' · Unsupported')));
+ if(key==='Wallpaper'){
+ if(local&&supported)info.append(picture(local[key]));
+ info.append(picture(value));
+ }
+ row.append(box,info);parent.append(row);
+ return box;
+}
+function choosePreferences(code){
+ return task(async()=>{
+ const values=await invoke('windows_choices');
+ panel('Send Windows preferences');
+ const fields=[];
+ $('options').append(element('p','','Choose what to share. A desktop picture is sent as a JPEG. Some changes take effect after signing in again.'));
+ for(const [key,value] of Object.entries(values)){
+ fields.push([key,preferenceRow($('options'),key,value,null,false)]);
+ }
+ if(!fields.length){$('options').append(element('p','','No supported Windows preferences found.'));return}
+ const next=element('button','primary','Use selection');
+ next.onclick=()=>{
+ const windows=Object.fromEntries(fields.filter(([,box])=>box.checked).map(([key])=>[key,values[key]]));
+ if(!Object.keys(windows).length){next.textContent='Select at least one preference';return}
+ $('panel').close();
+ transfer(code,windows);
+ };
+ $('options').append(next);
+ });
+}
+function transfer(code,windows=null){
+ if(invoke&&sendSelection().includes(win)&&!windows)return choosePreferences(code);
+ if(windows&&!sendSelection().includes(win))return note('Selection changed. Review the selection again.');
  return task(async()=>{
  if(!usb && !connected)await join(code);
- const queued=canQueue;
+ const queued=canQueue&&!usb;
  if(!usb&&invoke&&blocked&&!queued)return note('Wait for the receiver to finish the current transfer.');
  motion('send');note('Preparing transfer…');
  const ids=sendSelection(),settingsOn=$('prefs').checked;
  let key;
- if(invoke)key=await invoke('transfer',{ids,settingsOn,usb,queued});
+ if(invoke)key=await invoke('transfer',{ids,settingsOn,usb,queued,windows});
  else{
  demoPlan={items:ids.map(id=>({id,prefs:id===win?{AppsUseLightTheme:1}:settingsOn&&apps.find(a=>a.id===id).support?{'editor.fontSize':15}:{}}))};
  key=usb?'DEMO-2026':'';
@@ -327,8 +400,14 @@ async function read(code,sid){
  txt('help','Check package IDs and settings. Close affected apps. Approving accepts WinGet source and package agreements. Existing preferences will be backed up before changes.');
  show('cancel',true);show('action',true);txt('action','Approve and install');$('action').onclick=approve;
  $('inbox').replaceChildren();
+ destinationPrefs=plan.items.some(i=>i.id===win)&&invoke?await invoke('windows_choices')||{}:{};
+ if(session!==sid)return;
  appendItems(plan.items,known,0);
  }catch(e){if(session===sid){if(invoke&&usb)await invoke('discard',{keep:false});connected=false;reset();paintConnection();motion('error');note(e)}}
+}
+let destinationPrefs={};
+function freezePreferences(item){
+ if(item.fields)for(const box of item.fields.values())box.disabled=true;
 }
 function appendItems(items,known,batch){
  for(const item of items){
@@ -336,8 +415,17 @@ function appendItems(items,known,batch){
  item.complete=false;item.stage='Queued';
  const row=element('div','row',''),info=element('div','info','');
  info.append(element('b','',item.id===win?'Windows preferences':item.id));
+ if(item.id===win){
+ item.fields=new Map();
+ info.append(element('p','','This PC → Incoming · Select preferences to apply'));
+ for(const [key,value] of Object.entries(item.prefs)){
+ const box=preferenceRow(info,key,value,destinationPrefs,key!=='Wallpaper');
+ item.fields.set(key,box);
+ }
+ }else{
  const detail=element('p','',Object.entries(item.prefs).map(([k,v])=>k+' = '+v).join(' · ')||'App only');
  detail.style.cssText='white-space:normal;overflow-wrap:anywhere;font-size:12px';info.append(detail);
+ }
  const installed=item.id===win||known.has(item.id.toLowerCase());
  item.installed=installed&&Object.keys(item.prefs).length>0;
  const state=installed?(Object.keys(item.prefs).length?'Settings only':'Already installed'):scanWarning?'Check on install':'Will install';
@@ -345,6 +433,16 @@ function appendItems(items,known,batch){
  const include=element('input','','');include.type='checkbox';include.checked=true;
  include.setAttribute('aria-label','Include '+item.id);
  item.include=include;
+ if(item.fields){
+ const refresh=()=>{
+ include.disabled=![...item.fields.values()].some(b=>!b.disabled);
+ include.checked=[...item.fields.values()].some(b=>b.checked);
+ if(include.disabled)item.status.textContent='Unsupported';
+ };
+ for(const box of item.fields.values())box.onchange=refresh;
+ include.onchange=()=>{for(const box of item.fields.values())if(!box.disabled)box.checked=include.checked};
+ refresh();
+ }
  row.append(include,info,item.status);$('inbox').append(row);
  }
 }
@@ -367,6 +465,7 @@ function reviewBatch(extra,pending,known){
  label.textContent=title+(approved?' · Approved':' · Declined');
  plan.batches[batch-1]=label.textContent;
  for(const item of extra.items){
+ freezePreferences(item);
  item.include.disabled=true;
  if(!approved)item.include.checked=false;
  item.stage=item.include.checked?'Queued':'Skipped';
@@ -384,6 +483,7 @@ function approve(){
  const pending=plan.items.filter(i=>i.include.checked&&!i.complete);
  if(!pending.length)return note('Select at least one item.');
  for(const i of plan.items){
+ freezePreferences(i);
  i.include.disabled=true;
  if(!i.include.checked)i.status.textContent=i.stage='Skipped';
  else if(!i.complete)i.stage='Queued';
@@ -407,6 +507,7 @@ function approve(){
  if(reply?.[1]){
  finished=false;
  const known=await invoke('installed_ids');
+ if(reply[1].items.some(i=>i.id===win))destinationPrefs=await invoke('windows_choices')||{};
  reviewBatch(reply[1],pending,new Set(known.map(id=>id.toLowerCase())));
  }
  }
@@ -463,7 +564,7 @@ function approve(){
  },900);
  const before=losses;
  let result,failure;
- try{result=invoke?await invoke('approve',{id:item.id,batch:item.batch,settings,recheck:!!item.recheck}):(await delay(400),'Demo complete')}
+ try{result=invoke?await invoke('approve',{id:item.id,batch:item.batch,settings,recheck:!!item.recheck,keys:item.fields?[...item.fields].filter(([,box])=>box.checked).map(([key])=>key):null}):(await delay(400),'Demo complete')}
  catch(e){failure=String(e)}
  finally{if(timer)window.clearInterval(timer);if(heartbeat)await heartbeat}
  if(failure){
@@ -575,7 +676,9 @@ $('history').onclick=()=>task(async()=>{
  const label=element('label','option','');
  const box=element('input','','');box.type='checkbox';
  box.onchange=()=>box.checked?keys.add(key):keys.delete(key);
- label.append(box,element('span','',key+' = '+value));$('options').append(label);
+ label.append(box,element('span','',b.id===win?(labels[key]||key)+' · '+prefText(key,value):key+' = '+value));
+ if(key==='Wallpaper'&&b.id===win)label.append(picture(value));
+ $('options').append(label);
  }
  if(!Object.keys(b.values).length)$('options').append(element('p','','No supported settings in this backup.'));
  else option('Current settings will be backed up.','Restore selected',async()=>{

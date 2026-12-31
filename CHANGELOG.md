@@ -4,6 +4,8 @@
 
 ### 2026-12-31
 
+- Choose Windows preferences individually and compare current and incoming values. Review taskbar End task, appearance, Explorer, input settings and an optional desktop picture. Back up selected values before applying them.
+
 - Animate the upper arrow toward Receive and the lower arrow toward Send.
 - Find unmatched registered desktop apps in Manual setup. These entries stay local.
 

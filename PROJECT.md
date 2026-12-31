@@ -20,6 +20,10 @@ The receiver reports package IDs and step states over authenticated frames. Send
 
 Local checks passed for the UI, inventory, thirteen Rust tests including the manual timing comparison and the locked release build. Loopback tests cover a dropped file block, restart from zero, completed-file skipping and queue acknowledgments. UI tests simulate connection loss during successful and failed installation and settings steps. Can observed app progress and partial ZIP transfer on two PCs before alpha.3. Physical two-PC reconnects, end-to-end transfer timing, live installation and settings restoration on alpha.3 still need verification.
 
+## Windows preference review
+
+The windows_choices command reads allowlisted values on demand. The sender selects individual values. Approval filters the immutable inbox item by reviewed key names. The receiver rechecks availability and backs up selected values before writing. Settings use per-user registry keys, SystemParametersInfoW and SHAppBarMessage. The picture helper reads a local fixed-drive background and re-encodes it as a bounded JPEG. Incoming image data travels on stdin. The helper saves a new local JPEG for Windows and never uses a sender path. A matching build on both ends is required for the expanded allowlist.
+
 ## Code map
 
 | Path | Responsibility |

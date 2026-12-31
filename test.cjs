@@ -62,16 +62,19 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
    if(cmd==='installed_ids')return ['Example.Installed'];
    if(cmd==='peers')return [['Peer-a','Office'],['Peer-b','Laptop']];
    if(cmd==='receive')return {items:['Example.Installed','Example.New','Example.Skip'].map(id=>({id,prefs:{}}))};
+   if(cmd==='windows_choices')return {AppsUseLightTheme:0};
    if(cmd==='checkpoint'&&offerExtra){
     offerExtra=false;
     setTimeout(()=>{
      assert.ok(!calls.includes('@windows'));
+     assert.equal(vm.runInContext("plan.items[3].fields.get('TaskbarEndTask').disabled",native),true);
      ids.inbox.children[5].children[0].checked=false;
      ids.inbox.children[3].children[1].onclick();
     },5);
-    return [false,{items:[{id:'@windows',prefs:{theme:1}},{id:'Skip.Extra',prefs:{}}]}];
+    return [false,{items:[{id:'@windows',prefs:{AppsUseLightTheme:1,TaskbarEndTask:1}},{id:'Skip.Extra',prefs:{}}]}];
    }
    if(cmd==='approve'){
+    if(args.id==='@windows')assert.deepEqual([...args.keys],['AppsUseLightTheme']);
     calls.push(args.id);
     if(!failed&&args.id==='Example.New'){failed=true;throw Error('Unavailable')}
     return 'Installed';
@@ -154,6 +157,15 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
  run("canQueue=false;selected.clear();connected=false;receiving=false;blocked=false;usb=false;paintConnection()");
  assert.equal(ids.sendFiles.hidden,false);
  assert.equal(ids.pair.hidden,false);
+ run("destinationPrefs={MouseSpeed:10,Wallpaper:'AAAA'};appendItems([{id:win,prefs:{MouseSpeed:15,Wallpaper:'BBBB',TaskbarEndTask:1}}],new Set(),0)");
+ const prefsRow=ids.inbox.children.at(-1);
+ const details=prefsRow.children[1];
+ assert.equal(details.children[2].children[0].checked,true);
+ assert.equal(details.children[3].children[0].checked,false);
+ assert.equal(details.children[4].children[0].disabled,true);
+ details.children[2].children[0].checked=false;
+ details.children[2].children[0].onchange();
+ assert.equal(prefsRow.children[0].checked,false);
  console.log('UI OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

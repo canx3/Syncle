@@ -46,6 +46,14 @@ Use a trusted private IPv4 network that allows UDP broadcast discovery and TCP c
 
 ## Scope and recovery
 
+### Windows preferences
+
+Select **Windows preferences** and press **Send**, **Add to queue** or **Save file**. Choose individual preferences, then **Use selection**. Profiles remember the Windows entry and ask for a fresh selection each time. On the receiving PC, compare current and incoming values. Uncheck changes to skip them. Unsupported values are disabled. Review the selection before approval. Some Explorer, accent and taskbar changes require signing out and back in.
+
+Available options depend on the Windows build and saved values. They include taskbar **End task**, alignment and auto-hide, desktop icons, light and dark themes, accent and transparency, client animations, Explorer options, pointer speed, wheel scrolling, precision touchpad scrolling and keyboard repeat. Use matching updated builds on both PCs.
+
+Desktop pictures require explicit selection on both PCs. Syncle sends one static JPEG from a local fixed drive with a maximum long edge of 2560 pixels and a maximum size of 1.1 MB. The receiver needs a readable current picture for backup. Photos are re-encoded and may lose detail. Slideshow schedules and per-monitor assignments are outside this transfer. The 2 MB package limit includes the picture. Backups can contain a copy of the previous picture. Use **Backups** to restore individual preferences.
+
 Supported settings include selected Windows appearance and Explorer options, Windows Terminal and Preview preferences, and editor settings for VS Code, Insiders, VSCodium, Cursor and Windsurf. See [the allowlist](src/settings.rs). Only saved values are sent. Transfers use ChaCha20-Poly1305 with a limit of 500 entries and 2 MB. Keep pairing codes and file keys private. Anyone with a valid pairing code can attempt to pair.
 
 Local backups in `%LOCALAPPDATA%\Syncle\Backups` are unencrypted and may contain sensitive settings. Choose **Backups**, review a dated entry and select the supported settings to restore. Close the affected app before clicking **Restore selected**. Syncle backs up existing settings before applying the selection. To restore an entire editor or terminal file manually, close the app and copy its backup over settings.json. Formatting and comments may be lost when merging. Windows backups contain previously present values only. Partial failures do not roll back completed steps.

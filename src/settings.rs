@@ -7,7 +7,24 @@ pub type Prefs = BTreeMap<String, Value>;
 pub const WIN: &str = "@windows";
 const COLORS: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const EXPLORER: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
-const REG: [(&str, &str, u32); 7] = [
+const REG: [(&str, &str, u32); 16] = [
+    (
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings",
+        "TaskbarEndTask",
+        1,
+    ),
+    (
+        r"Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad",
+        "ScrollDirection",
+        1,
+    ),
+    (EXPLORER, "TaskbarAl", 1),
+    (EXPLORER, "HideIcons", 1),
+    (EXPLORER, "AutoCheckSelect", 1),
+    (EXPLORER, "LaunchTo", 2),
+    (r"Software\Microsoft\Windows\DWM", "AccentColor", u32::MAX),
+    (r"Software\Microsoft\Windows\DWM", "ColorPrevalence", 1),
+    (COLORS, "StartColorPrevalence", 1),
     (COLORS, "AppsUseLightTheme", 1),
     (COLORS, "SystemUsesLightTheme", 1),
     (COLORS, "EnableTransparency", 1),
@@ -16,6 +33,13 @@ const REG: [(&str, &str, u32); 7] = [
     (EXPLORER, "ShowStatusBar", 1),
     (EXPLORER, "ShowFullPath", 1),
 ];
+fn value_name(key: &str) -> &str {
+    if key == "StartColorPrevalence" {
+        "ColorPrevalence"
+    } else {
+        key
+    }
+}
 fn terminal(id: &str) -> bool {
     matches!(
         id,
@@ -37,11 +61,13 @@ pub fn supported(id: &str) -> bool {
 }
 fn allowed(id: &str, k: &str, v: &Value) -> bool {
     if id == WIN {
-        return REG.iter().any(|(_, name, max)| {
-            *name == k
-                && v.as_u64()
-                    .is_some_and(|n| n <= *max as u64 && (k != "Hidden" || n > 0))
-        });
+        return crate::desktop::valid(k, v)
+            || REG.iter().any(|(_, name, max)| {
+                *name == k
+                    && v.as_u64().is_some_and(|n| {
+                        n <= *max as u64 && (!matches!(k, "Hidden" | "LaunchTo") || n > 0)
+                    })
+            });
     }
     if terminal(id) {
         return match k {
@@ -116,14 +142,25 @@ fn read(id: &str) -> Res<Prefs> {
     if id == WIN {
         let hk = RegKey::predef(HKEY_CURRENT_USER);
         let mut out = Prefs::new();
+        let build = RegKey::predef(HKEY_LOCAL_MACHINE)
+            .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+            .and_then(|k| k.get_value::<String, _>("CurrentBuildNumber"))
+            .ok()
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or(0);
         for (sub, name, _) in REG {
+            if (name == "TaskbarEndTask" && build < 22631) || (name == "TaskbarAl" && build < 22000)
+            {
+                continue;
+            }
             if let Ok(v) = hk
                 .open_subkey(sub)
-                .and_then(|key| key.get_value::<u32, _>(name))
+                .and_then(|key| key.get_value::<u32, _>(value_name(name)))
             {
                 out.insert(name.into(), Value::from(v));
             }
         }
+        crate::desktop::collect(&mut out);
         return Ok(out);
     }
     let file = path(id)?;
@@ -225,6 +262,10 @@ pub fn apply(i: &Item) -> Res<()> {
     fs::create_dir_all(&backup).map_err(|e| e.to_string())?;
     let base = backup.join(format!("{}-{:016x}.json", i.id, rand::random::<u64>()));
     if i.id == WIN {
+        current.retain(|k, v| allowed(WIN, k, v) && i.prefs.contains_key(k));
+        if i.prefs.keys().any(|k| !current.contains_key(k)) {
+            return Err("Unavailable preference. Review the selection again.".into());
+        }
         fs::write(
             base,
             serde_json::to_vec_pretty(&current).map_err(|e| e.to_string())?,
@@ -233,11 +274,14 @@ pub fn apply(i: &Item) -> Res<()> {
         let hk = RegKey::predef(HKEY_CURRENT_USER);
         for (sub, name, _) in REG {
             if let Some(v) = i.prefs.get(name) {
-                let (key, _) = hk.create_subkey(sub).map_err(|e| e.to_string())?;
-                key.set_value(name, &(v.as_u64().unwrap() as u32))
+                let key = hk
+                    .open_subkey_with_flags(sub, KEY_SET_VALUE)
+                    .map_err(|e| e.to_string())?;
+                key.set_value(value_name(name), &(v.as_u64().unwrap() as u32))
                     .map_err(|e| e.to_string())?;
             }
         }
+        crate::desktop::apply(&i.prefs)?;
     } else {
         let file = path(&i.id)?;
         if file.exists() {
@@ -259,6 +303,14 @@ fn excludes_commands() {
     assert!(allowed(id, "editor.fontSize", &Value::from(14)));
     assert!(!allowed(id, "git.path", &Value::from("other.exe")));
     assert!(!allowed(WIN, "Hidden", &Value::from(10)));
+    assert!(allowed(WIN, "TaskbarEndTask", &Value::from(1)));
+    assert!(!allowed(WIN, "TaskbarEndTask", &Value::from(2)));
+    assert!(!allowed(
+        WIN,
+        "AllowDevelopmentWithoutDevLicense",
+        &Value::from(1)
+    ));
+    assert!(allowed(WIN, "ScrollDirection", &Value::from(0)));
 }
 #[test]
 fn backup_filters_unsupported_values() {

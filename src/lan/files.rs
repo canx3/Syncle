@@ -11,6 +11,9 @@ use std::{
 use windows_sys::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
 };
+const WINDOW: u64 = 8 * 1024 * 1024;
+const CANCELLED: &str = "Transfer cancelled";
+pub static CANCEL: AtomicBool = AtomicBool::new(false);
 const BLOCK: usize = 512 * 1024;
 use std::{
     path::PathBuf,
@@ -18,6 +21,7 @@ use std::{
 };
 #[derive(Clone, serde::Serialize)]
 pub struct Progress {
+    preparing: bool,
     names: Vec<String>,
     index: usize,
     done: u64,
@@ -39,13 +43,15 @@ pub fn clear() {
     *OUT.lock().unwrap() = None;
     *APPROVED.lock().unwrap() = None;
 }
-fn begin(offers: &[&Offer]) -> Res<()> {
+fn begin(offers: &[&Offer], preparing: bool) -> Res<()> {
     let total = offers
         .iter()
         .try_fold(0u64, |n, o| n.checked_add(o.size))
         .ok_or("Invalid size")?;
+    CANCEL.store(false, Ordering::Relaxed);
     PAUSED.store(false, Ordering::Relaxed);
     *PROGRESS.lock().unwrap() = Some(Progress {
+        preparing,
         names: offers.iter().map(|o| o.name.clone()).collect(),
         index: 0,
         done: 0,
@@ -62,12 +68,17 @@ fn advance(n: u64, bytes: u64, finished: bool) {
         p.index += finished as usize;
     }
 }
-// Both peers acknowledge the block boundary before another block is sent.
+// Coordinate at window boundaries so the TCP stream can fill between round trips.
 fn gate(link: &mut Link) -> Res<()> {
     loop {
         let local = PAUSED.load(Ordering::Relaxed);
-        link.write(&[local as u8])?;
-        let paused = link.read(1)? != [0] || local;
+        let cancel = CANCEL.load(Ordering::Relaxed);
+        link.write(&[if cancel { 2 } else { local as u8 }])?;
+        let remote = link.read(1)?;
+        if cancel || remote == [2] {
+            return Err(CANCELLED.into());
+        }
+        let paused = remote == [1] || local;
         if let Some(p) = PROGRESS.lock().unwrap().as_mut() {
             p.paused = paused
         }
@@ -133,23 +144,34 @@ fn transmit(link: &mut Link, items: &mut [(Offer, File)], batch: u64) -> Res<()>
     data.extend(serde_json::to_vec(&(batch, &offers)).map_err(err)?);
     link.write(&data)?;
     link.ready = false;
-    begin(&offers)?;
+    if let Some(p) = PROGRESS.lock().unwrap().as_mut() {
+        p.preparing = false;
+    }
     let mut buf = vec![0; BLOCK];
     for (o, f) in items {
         wait(link)?;
-        let mut done =
-            u64::from_be_bytes(link.read(8)?.try_into().map_err(|_| "Transfer declined")?);
+        let reply = link.read(8)?;
+        if reply == b"decline" {
+            return Err(CANCELLED.into());
+        }
+        let mut done = u64::from_be_bytes(reply.try_into().map_err(|_| "Invalid offset")?);
         if done != 0 && done != o.size {
             return Err("Invalid offset".into());
         }
+        let copying = done < o.size;
         advance(done, 0, false);
         while done < o.size {
-            gate(link)?;
+            if done % WINDOW == 0 {
+                gate(link)?;
+            }
             let n = (o.size - done).min(BLOCK as u64) as usize;
             f.read_exact(&mut buf[..n]).map_err(err)?;
             link.write(&buf[..n])?;
             done += n as u64;
             advance(n as u64, n as u64, false);
+        }
+        if copying {
+            gate(link)?;
         }
         wait(link)?;
         link.expect(b"saved")?;
@@ -184,15 +206,37 @@ pub fn send_files(resume: bool) -> Res<()> {
         if !safe(&name) || !names.insert(name.to_lowercase()) {
             return Err("Choose distinct, valid filenames".into());
         }
-        let mut file = OpenOptions::new()
+        let file = OpenOptions::new()
             .read(true)
             .share_mode(1)
             .open(path)
             .map_err(err)?;
         let size = file.metadata().map_err(err)?.len();
-        let hash = digest(&mut file, size)?.finalize().into();
+        items.push((
+            Offer {
+                name,
+                size,
+                hash: [0; 32],
+            },
+            file,
+        ));
+    }
+    begin(&items.iter().map(|(o, _)| o).collect::<Vec<_>>(), true)?;
+    let mut buffer = vec![0; BLOCK];
+    for (offer, file) in &mut items {
+        let mut hash = Sha256::new();
+        let mut left = offer.size;
+        while left > 0 {
+            if CANCEL.load(Ordering::Relaxed) {
+                return Err(CANCELLED.into());
+            }
+            let n = left.min(BLOCK as u64) as usize;
+            file.read_exact(&mut buffer[..n]).map_err(err)?;
+            hash.update(&buffer[..n]);
+            left -= n as u64;
+        }
+        offer.hash = hash.finalize().into();
         file.rewind().map_err(err)?;
-        items.push((Offer { name, size, hash }, file));
     }
     let mut state = STATE.lock().unwrap();
     let State::Connected(link) = &mut *state else {
@@ -206,6 +250,11 @@ pub fn send_files(resume: bool) -> Res<()> {
     }
     *OUT.lock().unwrap() = Some((link.peer.clone(), batch, paths));
     let result = transmit(link, &mut items, batch);
+    if result.as_ref().err().map(String::as_str) == Some(CANCELLED) {
+        *OUT.lock().unwrap() = None;
+        link.ready = true;
+        return result;
+    }
     if result.is_ok() {
         *OUT.lock().unwrap() = None
     }
@@ -254,7 +303,9 @@ fn save(link: &mut Link, dir: &Path, o: &Offer) -> Res<()> {
     let mut hash = Sha256::new();
     link.write(&done.to_be_bytes())?;
     while done < o.size {
-        gate(link)?;
+        if done % WINDOW == 0 {
+            gate(link)?;
+        }
         let n = (o.size - done).min(BLOCK as u64) as usize;
         let data = link.read(n)?;
         if data.len() != n {
@@ -264,6 +315,9 @@ fn save(link: &mut Link, dir: &Path, o: &Offer) -> Res<()> {
         hash.update(data);
         done += n as u64;
         advance(n as u64, n as u64, false);
+    }
+    if done > 0 {
+        gate(link)?;
     }
     if hash.finalize()[..] != o.hash {
         return Err("File verification failed".into());
@@ -294,10 +348,16 @@ pub(super) fn receive_files(link: &mut Link, data: &[u8]) -> Res<()> {
     let resume = saved.is_some();
     let dir = match saved {
         Some((_, _, dir)) => dir,
-        None => rfd::FileDialog::new()
+        None => match rfd::FileDialog::new()
             .set_title("Choose a folder for incoming files")
             .pick_folder()
-            .ok_or("Transfer declined")?,
+        {
+            Some(dir) => dir,
+            None => {
+                link.ready = true;
+                return link.write(b"decline");
+            }
+        },
     };
     let mut needed = 0u64;
     let mut available = 0u64;
@@ -340,12 +400,20 @@ pub(super) fn receive_files(link: &mut Link, data: &[u8]) -> Res<()> {
             .show()
             != rfd::MessageDialogResult::Yes
     {
-        return Err("Transfer declined".into());
+        link.ready = true;
+        return link.write(b"decline");
     }
     *APPROVED.lock().unwrap() = Some((link.peer.clone(), fingerprint, dir.clone()));
-    begin(&offers.iter().collect::<Vec<_>>())?;
+    begin(&offers.iter().collect::<Vec<_>>(), false)?;
     for o in &offers {
-        save(link, &dir, o)?
+        if let Err(e) = save(link, &dir, o) {
+            if e != CANCELLED {
+                return Err(e);
+            }
+            *APPROVED.lock().unwrap() = None;
+            link.ready = true;
+            return Ok(());
+        }
     }
     *APPROVED.lock().unwrap() = None;
     link.write(b"ready")?;
@@ -356,6 +424,70 @@ pub(super) fn receive_files(link: &mut Link, data: &[u8]) -> Res<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cancel_before_commit_keeps_link_and_completed_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("complete"), b"ok").unwrap();
+        let o = Offer {
+            name: "partial".into(),
+            size: 4,
+            hash: Sha256::digest(b"data").into(),
+        };
+        let tcp = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = tcp.local_addr().unwrap();
+        let t = std::thread::spawn(move || {
+            let (mut l, _) = handshake(TcpStream::connect(addr).unwrap(), b"123456", true).unwrap();
+            l.expect(&0u64.to_be_bytes()).unwrap();
+            gate(&mut l).unwrap();
+            l.write(b"data").unwrap();
+            l.write(&[2]).unwrap();
+            l.expect(&[0]).unwrap();
+            l.expect(b"next").unwrap();
+        });
+        let (mut l, _) = handshake(tcp.accept().unwrap().0, b"123456", false).unwrap();
+        assert_eq!(save(&mut l, dir.path(), &o).unwrap_err(), CANCELLED);
+        l.write(b"next").unwrap();
+        t.join().unwrap();
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read(dir.path().join("complete")).unwrap(), b"ok");
+    }
+
+    #[test]
+    #[ignore = "manual encrypted throughput comparison"]
+    fn compare_windows() {
+        for window in [BLOCK as u64, WINDOW] {
+            let tcp = TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = tcp.local_addr().unwrap();
+            let t = std::thread::spawn(move || {
+                let (mut l, _) =
+                    handshake(TcpStream::connect(addr).unwrap(), b"123456", true).unwrap();
+                let data = vec![42; BLOCK];
+                for i in 0..32 {
+                    if i * BLOCK as u64 % window == 0 {
+                        gate(&mut l).unwrap()
+                    }
+                    l.write(&data).unwrap();
+                }
+                l.expect(b"saved").unwrap();
+            });
+            let (mut l, _) = handshake(tcp.accept().unwrap().0, b"123456", false).unwrap();
+            let start = Instant::now();
+            for i in 0..32 {
+                if i * BLOCK as u64 % window == 0 {
+                    std::thread::sleep(Duration::from_millis(5));
+                    gate(&mut l).unwrap();
+                }
+                assert_eq!(l.read(BLOCK).unwrap().len(), BLOCK);
+            }
+            l.write(b"saved").unwrap();
+            t.join().unwrap();
+            println!(
+                "{} KiB window, 16 MiB elapsed {:?}",
+                window / 1024,
+                start.elapsed()
+            );
+        }
+    }
     #[test]
     fn interrupted_block_restarts_from_zero() {
         for n in ["../test", "NUL.txt", "x:y", "a\\b", "file."] {
@@ -383,8 +515,8 @@ mod tests {
                     if attempt == 0 {
                         return;
                     }
-                    gate(&mut l).unwrap();
                     l.write(&[42; 29]).unwrap();
+                    gate(&mut l).unwrap();
                 }
                 l.expect(b"saved").unwrap();
             });

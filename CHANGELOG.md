@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-### 2026-12-31
+## Syncle v0.1.0-alpha.3 — 2026-12-31
 
-**Compatibility** — Use the same queue-enabled build on both PCs for LAN transfers. USB packages and legacy `.ayna` imports remain supported.
+- Choose **Send files** before connecting. Syncle can pair or reconnect with an empty app selection and remembers the last PC.
+- Use **Add to queue** during installation. Review each new selection on the receiver and approve or decline it independently.
+- Cancel an active file transfer from either PC and keep completed files. Transfer controls now synchronize every 8 MiB and at file completion.
+- View recent throughput in Mbps and remaining time based on the same five-second sample.
+- The active logo arrow briefly vibrates and stretches in the transfer direction.
+
+**Compatibility** — Use alpha.3 on both PCs for LAN transfers. USB packages and legacy `.ayna` imports remain supported.
 
 #### Pairing and transfers
 

@@ -3,6 +3,11 @@ const $=id=>document.getElementById(id), show=(id,v)=>$(id).hidden=!v, txt=(id,v
 const invoke=window.__TAURI__?.core.invoke;
 const win='@windows', selected=new Set(), mockIds=['Microsoft.VisualStudioCode','Google.Chrome','Spotify.Spotify','Discord.Discord','Valve.Steam','VideoLAN.VLC','7zip.7zip','Anysphere.Cursor','Mozilla.Firefox','Microsoft.PowerToys','Notepad++.Notepad++',win];
 let manual=false,remotePause=false,tracking=false,interrupted=false,blocked=false,appRunning=false,remoteQueue=false;
+let canQueue=false;
+const inQueue=new Set();
+function sendSelection(){
+ return [...selected].filter(id=>!canQueue||!inQueue.has(id));
+}
 let connected=false,paired=false,peerName='',peerId='',devices=[];
 let apps=[],filter=0,usb=false,receiving=false,busy=false,session=0,plan=null,demoPlan=null,waiting=false;
 const titles={[win]:'Windows preferences','Microsoft.VisualStudioCode':'Visual Studio Code','VideoLAN.VLC':'VLC media player','Google.Chrome':'Google Chrome','7zip.7zip':'7-Zip','Opera.OperaGX':'Opera GX','Microsoft.VisualStudio.2022.Community':'Visual Studio Community 2022','Microsoft.WindowsTerminal.Preview':'Windows Terminal Preview','Microsoft.VisualStudioCode.Insiders':'Visual Studio Code Insiders','Microsoft.PowerToys':'PowerToys','Mozilla.Firefox':'Mozilla Firefox'};
@@ -30,8 +35,9 @@ function visible(){
 function update(){
  const ids=visible().map(a=>a.id).filter(Boolean),n=ids.filter(x=>selected.has(x)).length;
  $('all').checked=n>0&&n===ids.length;$('all').indeterminate=n>0&&n<ids.length;$('all').disabled=busy||!ids.length;
- $('go').disabled=busy||blocked||!selected.size;
- txt('count',selected.size+' selected');
+ $('go').disabled=busy||(blocked&&!canQueue)||!sendSelection().length;
+ txt('verb',usb?'Save file':canQueue?'Add to queue':'Send');
+ txt('count',canQueue?sendSelection().length+' to add':selected.size+' selected');
  txt('summary',apps.filter(a=>a.id&&a.id!==win).length+' packages');
 }
 function render(){
@@ -147,15 +153,21 @@ $('secret').onkeydown=e=>{if(e.key==='Enter')$('ok').click()};
 function transfer(code){
  return task(async()=>{
  if(!usb && !connected)await join(code);
- if(!usb&&invoke&&blocked)return note('Wait for the receiver to finish the current transfer.');
+ const queued=canQueue;
+ if(!usb&&invoke&&blocked&&!queued)return note('Wait for the receiver to finish the current transfer.');
  motion('send');note('Preparing transfer…');
- const ids=[...selected],settingsOn=$('prefs').checked;
+ const ids=sendSelection(),settingsOn=$('prefs').checked;
  let key;
- if(invoke)key=await invoke('transfer',{ids,settingsOn,usb});
+ if(invoke)key=await invoke('transfer',{ids,settingsOn,usb,queued});
  else{
  demoPlan={items:ids.map(id=>({id,prefs:id===win?{AppsUseLightTheme:1}:settingsOn&&apps.find(a=>a.id===id).support?{'editor.fontSize':15}:{}}))};
  key=usb?'DEMO-2026':'';
  }
+ if(!usb&&invoke){
+ if(!queued)inQueue.clear();
+ for(const id of ids)inQueue.add(id);
+ }
+ if(queued){note('Added to queue. Waiting for receiver review.');return}
  note(!invoke?'Demo ready. Switch to Receive to review it.':usb?'Encrypted file saved.':'Delivered. Approve installation on the receiving PC.');
  motion('');
  if(invoke&&!usb){confirmedApps.clear();blocked=true;update();paintConnection()}
@@ -164,10 +176,11 @@ function transfer(code){
 }
 function paintConnection(){
  show('connection',!usb);
- show('sendFiles',connected&&!receiving&&!blocked);
+ show('sendFiles',!receiving&&!blocked);
  show('resumeFiles',connected&&!receiving&&interrupted&&!blocked);
  $('status').classList.toggle('connecting',waiting&&!connected);
- const device=devices.find(([id])=>id===peerId)?.[1];
+ const name=devices.find(([id])=>id===peerId)?.[1];
+ const device=name&&devices.filter(([,n])=>n===name).length>1?name+' · '+peerId.slice(-5):name;
  txt('status',connected?'Connected · '+(peerName||'PC'):waiting?'Waiting for connection':'Disconnected'+(device?' · '+device:'')+' ▾');
  $('status').classList.toggle('live',connected);
  show('disconnect',connected);
@@ -196,16 +209,19 @@ async function refreshConnection(){
  [connected,peerName]=state;
  if(state[2])peerId=state[2];
  if(!receiving){
+ canQueue=connected&&!!state[3]&&!state[3].finished;
  blocked=connected&&!state[4];interrupted=!!state[5];
  if(state[3]){
-  if(!remoteQueue)note('');
+  if(!remoteQueue)note('Select additional apps or Windows preferences to queue another transfer.');
+  if(state[3].finished&&!busy)note('Choose New transfer on the receiving PC to send again.');
+ for(const [id] of state[3].rows)inQueue.add(id);
   remoteQueue=true;
   clearCompletedApps(state[3].rows);
   draw(state[3]);
   if(state[3].finished)manual=false;
  }
  else if(remoteQueue&&!tracking){
- if(connected){remoteQueue=false;confirmedApps.clear();hideQueue();note('Ready for another transfer.')}
+ if(connected){remoteQueue=false;inQueue.clear();confirmedApps.clear();hideQueue();note('Ready for another transfer.')}
  else {motion('');txt('progressText','Disconnected · Reconnect to continue');show('pause',false)}
  }
  update();
@@ -218,15 +234,16 @@ async function join(code){
  if(invoke){
  await invoke('connect',{code,peer:peerId});
  const state=await invoke('connection');
- [,peerName,peerId]=state;blocked=!state[4];interrupted=state[5];
+ if(!state[0])throw Error('Connection closed. Start Receive again on the other PC.');
+ [connected,peerName,peerId]=state;blocked=!state[4];interrupted=state[5];
  await loadPeers();
  }
  connected=paired=true;paintConnection();note('');
 }
-function promptPair(send){
+function promptPair(send,files=false){
  modal('Pair PC','Choose Receive → Generate code on the other PC. Enter its six digits. Each PC is saved separately.',send?'Pair and send':'Pair',code=>{
   if(!/^[0-9]{6}$/.test(code))return note('Enter six digits.');
-  if(send)transfer(code);else task(()=>join(code));
+  if(files)sendFiles(false,code);else if(send)transfer(code);else task(()=>join(code));
  },invoke?'':'482731');
 }
 $('pair').onclick=()=>promptPair(false);
@@ -256,6 +273,7 @@ function switchTo(r,u,keep=false){
  task(async()=>{
  session++;
  if(invoke)await invoke('discard',{keep});
+ canQueue=false;inQueue.clear();
  if(!keep){connected=false;peerName='';interrupted=blocked=false}remoteQueue=false;hideQueue();
  for(const id of [r!==receiving?'direction':null,u!==usb?'routes':null]){
  if(!id||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)continue;
@@ -294,7 +312,7 @@ async function read(code,sid){
  const data=invoke?await invoke('receive',{code}):demoPlan||{items:[{id:mockIds[0],prefs:{'editor.fontSize':14}},{id:mockIds[1],prefs:{}}]};
  if(session!==sid)return;
  if(!data)return setTimeout(()=>read(null,sid),350);
- waiting=false;plan=data;
+ waiting=false;plan=data;plan.batches=[];
  if(!usb){connected=paired=true;if(invoke){const state=await invoke('connection');if(state)[,peerName,peerId]=state;await loadPeers()}}
  const installedIds=invoke?await invoke('installed_ids'):apps.map(a=>a.id);
  const known=new Set(installedIds.map(id=>id.toLowerCase()));
@@ -302,7 +320,12 @@ async function read(code,sid){
  txt('help','Check package IDs and settings. Close affected apps. Approving accepts WinGet source and package agreements. Existing preferences will be backed up before changes.');
  show('cancel',true);show('action',true);txt('action','Approve and install');$('action').onclick=approve;
  $('inbox').replaceChildren();
- for(const item of plan.items){
+ appendItems(plan.items,known,0);
+ }catch(e){if(session===sid){if(invoke&&usb)await invoke('discard',{keep:false});connected=false;reset();paintConnection();motion('error');note(e)}}
+}
+function appendItems(items,known,batch){
+ for(const item of items){
+ item.batch=batch;
  item.complete=false;item.stage='Queued';
  const row=element('div','row',''),info=element('div','info','');
  info.append(element('b','',item.id===win?'Windows preferences':item.id));
@@ -317,7 +340,37 @@ async function read(code,sid){
  item.include=include;
  row.append(include,info,item.status);$('inbox').append(row);
  }
- }catch(e){if(session===sid){if(invoke&&usb)await invoke('discard',{keep:false});connected=false;reset();paintConnection();motion('error');note(e)}}
+}
+function reviewBatch(extra,pending,known){
+ const batch=plan.batches.length+1;
+ const title='Transfer '+(batch+1)+' · '+extra.items.length+' items';
+ const bar=element('div','option','');
+ const label=element('span','',title+' · Awaiting approval');
+ const accept=element('button','primary','Approve');
+ const decline=element('button','','Decline');
+ bar.append(label,accept,decline);
+ $('inbox').append(bar);
+ appendItems(extra.items,known,batch);
+ plan.items.push(...extra.items);
+ plan.batches.push(label.textContent);
+ for(const item of extra.items)item.stage='Awaiting approval';
+ function decide(approved){
+ if(approved&&!extra.items.some(i=>i.include.checked))return note('Select at least one item.');
+ accept.hidden=decline.hidden=true;
+ label.textContent=title+(approved?' · Approved':' · Declined');
+ plan.batches[batch-1]=label.textContent;
+ for(const item of extra.items){
+ item.include.disabled=true;
+ if(!approved)item.include.checked=false;
+ item.stage=item.include.checked?'Queued':'Skipped';
+ item.status.textContent=item.stage;
+ if(item.include.checked)pending.push(item);
+ }
+ }
+ accept.onclick=()=>decide(true);
+ decline.onclick=()=>decide(false);
+ bar.scrollIntoView({block:'nearest'});
+ txt('help','Review the new selection. Approval accepts WinGet source and package agreements.');
 }
 function approve(){
  return task(async()=>{
@@ -334,14 +387,22 @@ function approve(){
  let losses=0,lost=false,stop=false,errors=0,pausedTime=0,last= start,heartbeat;
  appRunning=true;manual=remotePause=false;
  const snapshot=finished=>({
- rows:plan.items.map(i=>[i.id,i.stage]),paused:manual,finished,elapsed:Math.max(0,Date.now()-start-pausedTime)
+ rows:plan.items.map(i=>[i.id,i.stage]),batches:plan.batches,paused:manual,finished,elapsed:Math.max(0,Date.now()-start-pausedTime)
  });
  async function sync(finished=false){
  const now=Date.now();
  if(lost||manual||remotePause)pausedTime+=now-last;
  last=now;
  if(invoke&&!usb&&!lost){
- try{remotePause=!!await invoke('checkpoint',{snapshot:snapshot(finished)})}
+ try{
+ const reply=await invoke('checkpoint',{snapshot:snapshot(finished)});
+ remotePause=Array.isArray(reply)?reply[0]:!!reply;
+ if(reply?.[1]){
+ finished=false;
+ const known=await invoke('installed_ids');
+ reviewBatch(reply[1],pending,new Set(known.map(id=>id.toLowerCase())));
+ }
+ }
  catch{losses++;lost=true;connected=false;paintConnection()}
  }
  draw({...snapshot(finished&&!lost),paused:manual||remotePause||lost});
@@ -371,7 +432,18 @@ function approve(){
  return false;
  }
  try{
- for(const [index,item] of pending.entries()){
+ let cursor=0;
+ while(!stop){
+ if(cursor===pending.length){
+ const waitingReview=plan.items.some(i=>i.stage==='Awaiting approval');
+ if(waitingReview)txt('title','Review queued transfers');
+ await boundary(!waitingReview);
+ if(stop)break;
+ if(waitingReview||plan.items.some(i=>i.stage==='Awaiting approval')){await delay(250);continue}
+ if(cursor===pending.length)break;
+ }
+ const index=cursor++;
+ const item=pending[index];
  txt('title','Applying · '+(index+1)+' / '+pending.length);
  item.status.scrollIntoView({block:'nearest'});
  while(!item.complete&&!stop){
@@ -384,7 +456,7 @@ function approve(){
  },900);
  const before=losses;
  let result,failure;
- try{result=invoke?await invoke('approve',{id:item.id,settings,recheck:!!item.recheck}):(await delay(400),'Demo complete')}
+ try{result=invoke?await invoke('approve',{id:item.id,batch:item.batch,settings,recheck:!!item.recheck}):(await delay(400),'Demo complete')}
  catch(e){failure=String(e)}
  finally{if(timer)window.clearInterval(timer);if(heartbeat)await heartbeat}
  if(failure){
@@ -397,7 +469,6 @@ function approve(){
  }
  if(stop)break;
  }
- await boundary(true);
  }finally{appRunning=false;show('recover',false);show('abandon',false)}
  if(stop){if(invoke)await invoke('discard',{keep:false});connected=false;hideQueue();reset();paintConnection();return}
  manual=remotePause=false;
@@ -457,8 +528,12 @@ $('profiles').onclick=()=>{
 async function loadPeers(){
  devices=await invoke('peers');
  paired=devices.length>0;
+ if(!peerId)try{peerId=localStorage.getItem('syncle.peer')||''}catch{}
  const current=devices.find(([id])=>id===peerId)||devices.find(([,name])=>name===peerName);
- if(current)peerId=current[0];
+ if(current){
+ peerId=current[0];
+ if(connected)try{localStorage.setItem('syncle.peer',peerId)}catch{}
+ }
  else if(!devices.some(([id])=>id===peerId))peerId=devices[0]?.[0]||'';
 }
 $('status').onclick=()=>{
@@ -471,7 +546,7 @@ $('status').onclick=()=>{
  }
  if(!devices.length)$('options').append(element('p','','Pair a PC to see it here.'));
  for(const [id,name] of devices){
- const row=option(name+' · '+id.slice(-5),id===peerId?'Selected':'Select',()=>{peerId=id;paintConnection()});
+ const row=option(name+' · '+id.slice(-5),id===peerId?'Selected':'Select',()=>{peerId=id;try{localStorage.setItem('syncle.peer',id)}catch{}paintConnection()});
  const forget=element('button','','Forget');
  forget.onclick=()=>{
  if(!window.confirm('Forget '+name+'?'))return;
@@ -525,20 +600,25 @@ function draw(q){
  const active=rows.find(([,s])=>['Transferring','Installing','Applying settings'].includes(s));
  const total=files?q.total:count,value=files?q.done:done;
  const pct=total?Math.min(100,value/total*100):100;
- const rate=(files?q.bytes:done)/(q.elapsed/1000);
- const speed=files?(rate/1048576).toFixed(2)+' MiB/s':(rate*60).toFixed(1)+' items/min';
+ const rate=files?(q.rate??q.bytes/(q.elapsed/1000)):done/(q.elapsed/1000);
+ const speed=files?(rate*8/1000000).toFixed(1)+' Mbps':(rate*60).toFixed(1)+' items/min';
  const seconds=Math.ceil((total-value)/rate);
  const eta=Number.isFinite(rate)&&rate>0?speed+' · '+Math.floor(seconds/60)+'m '+seconds%60+'s left':'Estimating…';
  const paused=!q.finished&&(q.paused||manual);
- show('meter',true);show('pause',!q.finished);
+ show('meter',true);show('pause',!q.finished&&!q.preparing);show('cancelFiles',files);
  $('pause').disabled=paused&&!manual;
  txt('pause',manual?'Resume':paused?'Paused on other PC':'Pause');
  $('progress').value=pct;
- txt('progressText',(paused&&!q.finished?'Paused · ':'')+(active?active[1]+' · '+active[0]:q.finished?'Queue finished':'Preparing…'));
- txt('stats',done+' / '+count+' complete · '+Math.floor(pct)+'%'+(q.finished?'':paused?' · Paused':' · '+eta));
- const key=JSON.stringify(rows);
+ txt('progressText',q.preparing?'Checking files…':(paused&&!q.finished?'Paused · ':'')+(active?active[1]+' · '+active[0]:q.finished?'Queue finished':'Preparing…'));
+ const [unit,suffix]=total>=1e9?[1e9,'GB']:total>=1e6?[1e6,'MB']:total>=1000?[1000,'KB']:[1,'B'];
+ const size=files?' · '+(value/unit).toFixed(2)+' / '+(total/unit).toFixed(2)+' '+suffix:'';
+ txt('stats',done+' / '+count+' complete · '+Math.floor(pct)+'%'+size+(q.finished?'':paused?' · Paused':' · '+eta));
+ if(q.batches?.length&&q.batches.length!==$('queue').batchCount)$('queue').open=true;
+ $('queue').batchCount=q.batches?.length||0;
+ const key=JSON.stringify([rows,q.batches]);
  if(key!==lastRows){
  lastRows=key;$('entries').replaceChildren();
+ for(const batch of q.batches||[])$('entries').append(element('b','',batch));
  for(const [name,state] of rows)$('entries').append(element('div','',state+' · '+name));
  }
  motion(q.finished&&rows.some(([,s])=>s==='Failed')?'error':q.finished||paused?'':receiving?'receive':'send');
@@ -547,15 +627,23 @@ $('pause').onclick=async()=>{
  manual=!manual;txt('pause',manual?'Resume':'Pause');
  if(invoke&&(tracking||!appRunning))try{await invoke('queue_pause',{files:tracking,value:manual})}catch(e){note(e)}
 };
-function sendFiles(resume){
+function sendFiles(resume,code=''){
  return task(async()=>{
  if(!invoke)return note('Use the Windows app to send files.');
+ if(!connected)await join(code);
+ if(blocked)return note('Wait until the receiver is ready.');
  note(resume?'Checking files before resuming…':'Choose files and wait for the receiver to accept.');
  try{await invoke('send_files',{resume});interrupted=false;note('Files delivered.')}
+ catch(e){if(String(e)==='Transfer cancelled')note('Transfer cancelled.');else throw e}
  finally{paintConnection()}
  });
 }
-$('sendFiles').onclick=()=>sendFiles(false);
+$('sendFiles').onclick=()=>connected||paired?sendFiles(false):promptPair(false,true);
+ $('cancelFiles').onclick=async()=>{
+ $('cancelFiles').disabled=true;
+ note('Cancelling transfer…');
+ await invoke('cancel_files');
+ };
 $('resumeFiles').onclick=()=>sendFiles(true);
 function setAccent(rgb){
  if(!rgb)return;
@@ -570,18 +658,30 @@ if(invoke){
  const syncAccent=()=>invoke('accent').then(setAccent).catch(()=>{});
  syncAccent();setInterval(syncAccent,2000);
  let polling=false;
+ const samples=[];
  setInterval(async()=>{
  if(polling||usb||(!tracking&&!busy&&!waiting))return;
  polling=true;
  try{
  const progress=await invoke('file_progress');
  if(progress){
- const now=Date.now();
- if(!tracking){tracking=true;manual=false;fileStart=fileLast=now;fileIdle=0;if(receiving)lock(true)}
+ const now=performance.now();
+ if(!tracking){
+ tracking=true;manual=false;fileStart=fileLast=now;fileIdle=0;
+ $('cancelFiles').disabled=false;
+ samples.length=0;
+ if(receiving)lock(true);
+ note('');
+ }
  if(progress.paused)fileIdle+=now-fileLast;
  fileLast=now;
- draw({...progress,elapsed:now-fileStart-fileIdle});
- }else if(tracking){tracking=false;hideQueue();if(receiving)lock(false)}
+ const elapsed=now-fileStart-fileIdle;
+ if(!progress.paused&&!progress.preparing&&progress.bytes>0)samples.push({elapsed,bytes:progress.bytes});
+ while(samples.length>1&&samples[0].elapsed<elapsed-5000)samples.shift();
+ const first=samples[0];
+ const rate=first&&elapsed-first.elapsed>=500?(progress.bytes-first.bytes)*1000/(elapsed-first.elapsed):0;
+ draw({...progress,elapsed,rate});
+ }else if(tracking){tracking=false;hideQueue();if(receiving){lock(false);if($('cancelFiles').disabled)note('Transfer cancelled.')}}
  }finally{polling=false}
  },200);
 }

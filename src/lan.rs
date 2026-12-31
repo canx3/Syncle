@@ -16,7 +16,8 @@ use winreg::{
 };
 
 const PORT: u16 = 42176;
-const QUERY: &[u8] = b"Syncle/3 discover";
+const RECONNECT: &[u8] = b"Syncle/4 reconnect";
+const QUERY: &[u8] = b"Syncle/4 discover";
 const PATH: &str = r"Software\Syncle";
 const LIMIT: usize = 2_000_000;
 const TIME: Duration = Duration::from_secs(8);
@@ -141,6 +142,7 @@ fn remember(secret: &[u8], name: &str) -> Res<()> {
 
 struct Link {
     peer: String,
+    queued: Option<Vec<u8>>,
     queue: Option<Snapshot>,
     paused: bool,
     name: String,
@@ -290,6 +292,7 @@ fn handshake(mut socket: TcpStream, password: &[u8], sender: bool) -> Res<(Link,
     }
     let mut link = Link {
         peer: String::new(),
+        queued: None,
         queue: None,
         paused: false,
         name: String::new(),
@@ -405,12 +408,17 @@ pub fn connect(code: String, peer: String) -> Res<()> {
     udp.set_broadcast(true).map_err(err)?;
     udp.set_read_timeout(Some(Duration::from_millis(1100)))
         .map_err(err)?;
-    for _ in 0..4 {
-        udp.send_to(QUERY, (Ipv4Addr::BROADCAST, PORT))
+    let query = if password.len() == 32 {
+        RECONNECT
+    } else {
+        QUERY
+    };
+    for _ in 0..8 {
+        udp.send_to(query, (Ipv4Addr::BROADCAST, PORT))
             .map_err(err)?;
         let mut buf = [0; 64];
         if let Ok((n, addr)) = udp.recv_from(&mut buf) {
-            if private(addr) && addr.port() == PORT && &buf[..n] == b"Syncle/3 here" {
+            if private(addr) && addr.port() == PORT && &buf[..n] == b"Syncle/4 here" {
                 *state = establish(
                     TcpStream::connect_timeout(&addr, TIME).map_err(err)?,
                     &password,
@@ -420,7 +428,7 @@ pub fn connect(code: String, peer: String) -> Res<()> {
             }
         }
     }
-    Err("No receiver found. Start Receive on the same LAN and check the firewall.".into())
+    Err(if password.len()==32{"No saved PC found. On the destination, select this PC and choose Receive → Reconnect. Use alpha.3 on both PCs."}else{"No receiver found. Choose Receive → Generate code on the destination. Use alpha.3 on both PCs."}.into())
 }
 impl Listener {
     fn accept(&self, resuming: bool) -> Res<Option<State>> {
@@ -429,8 +437,13 @@ impl Listener {
         }
         let mut buf = [0; 64];
         if let Ok((n, addr)) = self.udp.recv_from(&mut buf) {
-            if private(addr) && &buf[..n] == QUERY {
-                self.udp.send_to(b"Syncle/3 here", addr).map_err(err)?;
+            let expected = if self.password.len() == 32 {
+                RECONNECT
+            } else {
+                QUERY
+            };
+            if private(addr) && &buf[..n] == expected {
+                self.udp.send_to(b"Syncle/4 here", addr).map_err(err)?;
             }
         }
         match self.tcp.accept() {
@@ -456,6 +469,8 @@ pub fn stop() {
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct Snapshot {
     rows: Vec<(String, String)>,
+    #[serde(default)]
+    batches: Vec<String>,
     paused: bool,
     finished: bool,
     elapsed: u64,
@@ -472,7 +487,7 @@ impl Link {
             self.paused = false;
         } else {
             let mut q: Snapshot = serde_json::from_slice(&data).map_err(err)?;
-            if q.rows.len() > 500 {
+            if q.rows.len() > 500 || q.batches.len() > 16 {
                 return Err("Invalid queue".into());
             }
             self.ready = false;
@@ -480,8 +495,15 @@ impl Link {
                 self.paused = false;
             }
             q.paused |= self.paused;
+            if self.queued.is_some() {
+                q.finished = false;
+            }
             self.queue = Some(q);
-            self.write(&[self.paused as u8])?;
+            let mut reply = vec![self.paused as u8];
+            if let Some(batch) = self.queued.take() {
+                reply.extend(batch)
+            }
+            self.write(&reply)?;
         }
         Ok(())
     }
@@ -504,7 +526,26 @@ pub fn status() -> Status {
     }
     (false, String::new(), String::new(), None, false, false)
 }
-pub fn checkpoint(snapshot: Snapshot) -> Res<bool> {
+pub fn enqueue(plan: Plan) -> Res<String> {
+    let data = serde_json::to_vec(&plan).map_err(err)?;
+    if data.len() + 28 > LIMIT {
+        return Err("Package exceeds 2 MB".into());
+    }
+    let mut state = STATE.lock().unwrap();
+    let State::Connected(l) = &mut *state else {
+        return Err("Reconnect first".into());
+    };
+    let q = l.queue.as_ref().ok_or("Wait for approval")?;
+    if !l.sender || q.finished || l.queued.is_some() {
+        return Err("Wait for the current request to finish".into());
+    }
+    if q.batches.len() >= 16 || q.rows.len() + plan.items.len() > 500 {
+        return Err("Queue limit reached".into());
+    }
+    l.queued = Some(data);
+    Ok(String::new())
+}
+pub fn checkpoint(snapshot: Snapshot) -> Res<(bool, Option<Plan>)> {
     let mut state = STATE.lock().unwrap();
     let State::Connected(l) = &mut *state else {
         return Err("Disconnected".into());
@@ -515,9 +556,22 @@ pub fn checkpoint(snapshot: Snapshot) -> Res<bool> {
     l.ready = false;
     let result = l
         .write(&serde_json::to_vec(&snapshot).map_err(err)?)
-        .and_then(|_| l.read(1));
+        .and_then(|_| l.read(LIMIT));
     match result {
-        Ok(b) if b == [0] || b == [1] => Ok(b == [1]),
+        Ok(b) if matches!(b.first(), Some(0 | 1)) => {
+            let plan = if b.len() > 1 {
+                let p: Plan = serde_json::from_slice(&b[1..]).map_err(err)?;
+                p.check()?;
+                if snapshot.rows.len() + p.items.len() > 500 || snapshot.batches.len() >= 16 {
+                    *state = State::Idle;
+                    return Err("Queue limit reached".into());
+                }
+                Some(p)
+            } else {
+                None
+            };
+            Ok((b[0] == 1, plan))
+        }
         _ => {
             *state = State::Idle;
             Err("Disconnected".into())
@@ -595,6 +649,7 @@ mod tests {
         sender.paused = true;
         for finished in [false, true] {
             let q = Snapshot {
+                batches: vec![],
                 rows: vec![("Test.App".into(), "Installing".into())],
                 paused: false,
                 finished,
@@ -611,6 +666,25 @@ mod tests {
         files::wait(&sender).unwrap();
         sender.update().unwrap();
         assert!(sender.ready && sender.queue.is_none());
+    }
+    #[test]
+    fn queued_plan_sent_once() {
+        let (a, b) = pair(vec![7; 32], vec![7; 32]);
+        let (mut sender, _) = a.unwrap();
+        let (mut receiver, _) = b.unwrap();
+        let data = br#"{"version":1,"items":[{"id":"Example.App","prefs":{}}]}"#;
+        sender.queued = Some(data.to_vec());
+        for first in [true, false] {
+            receiver
+                .write(br#"{"rows":[],"paused":false,"finished":true,"elapsed":10}"#)
+                .unwrap();
+            files::wait(&sender).unwrap();
+            sender.update().unwrap();
+            let reply = receiver.read(LIMIT).unwrap();
+            assert_eq!(reply[0], 0);
+            assert_eq!(&reply[1..], if first { data.as_slice() } else { &[] });
+            assert_eq!(sender.queue.as_ref().unwrap().finished, !first);
+        }
     }
     #[test]
     fn wrong_code() {

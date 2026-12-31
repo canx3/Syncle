@@ -18,15 +18,17 @@ WinGet downloads compatible packages on the destination and does not request upg
 
 ## Transfer queue
 
-Use the same queue-enabled build on both PCs. Expand the progress summary to see queued, current, skipped and completed items. File speed is measured in MiB/s. App speed and remaining time are estimates based on completed items. A large installation can take longer than the estimate.
+Use the same queue-enabled build on both PCs. Expand the progress summary to see queued, current, skipped and completed items. File speed is measured in Mbps. Remaining time uses bytes left and recent throughput over up to five active seconds. App speed and remaining time are estimates based on completed items. A large installation can take longer than the estimate.
 
-Select **Pause** on either PC and **Resume** on the same PC. Files pause between blocks. Syncle lets a running installer or settings operation finish before pausing. For a USB import, the queue runs on the destination only.
+During installation, select additional apps or Windows preferences and choose **Add to queue**. Items already in this queue are excluded from the new submission. The receiver reviews each addition, unchecks unwanted items and chooses **Approve** or **Decline**. Approved additions start automatically after the current work. The queue supports 500 items in total and up to 16 additions.
+
+Select **Pause** on either PC and **Resume** on the same PC. File controls take effect at the next 8 MiB boundary or before the file is saved. Choose **Cancel transfer** to discard the incomplete file and keep the session connected. If the recipient is still choosing a folder or reviewing the offer, close or finish that dialog first. Syncle lets a running installer or settings operation finish before pausing. For a USB import, the queue runs on the destination only.
 
 If the connection drops during an approved app transfer, leave both windows open. Choose **Reconnect** in the destination queue first, then **Reconnect** on the sender. The destination keeps its approval and exclusions, checks the result of the active step and retries unfinished work. **End queue** abandons pending work. Closing Syncle clears the queue.
 
 ## Repeat transfers
 
-After approval and installation, select **New transfer** on the destination. Canceling a review also makes a connected receiver ready again. Each transfer requires separate approval. **Disconnect** closes the connection and clears the pending review. To resume after disconnecting or restarting, choose **Receive → Reconnect** on the destination, then **Reconnect** on the sender. Click the connection status while disconnected to select or forget a saved PC. Select the other computer on each side before reconnecting. Forgetting a PC removes its local entry. The other PC keeps its own copy until removed.
+After approval and installation, select **New transfer** on the destination. Canceling a review also makes a connected receiver ready again. Each transfer requires separate approval. **Disconnect** closes the connection and clears the pending review. To resume after disconnecting or restarting, choose **Receive → Reconnect** on the destination, then **Reconnect** on the sender. Click the connection status while disconnected to select or forget a saved PC. Syncle remembers the last selection. If multiple PCs have the same name, select the matching five-character pairing suffix on both sides. Both PCs must use alpha.3. Forgetting a PC removes its local entry. The other PC keeps its own copy until removed.
 
 ## Profiles and appearance
 
@@ -36,7 +38,7 @@ The light and dark themes use the Windows accent color for primary buttons and s
 
 ## Send files over LAN
 
-Pair or reconnect and wait until the destination is ready. Choose **Send files** and select up to 100 individual files with distinct names. The recipient chooses a folder and checks the file list and free space before accepting. Files are saved without opening them. Only accept files you expect. USB packages carry app plans.
+Choose **Send files** without selecting any apps. On the destination start **Receive → Reconnect** for a saved PC or **Receive → Generate code** for first pairing. After connecting, select up to 100 individual files with distinct names. The recipient chooses a folder and checks the file list and free space before accepting. Files are saved without opening them. Only accept files you expect. USB packages carry app plans.
 
 If a file transfer stops, reconnect on the destination first, then on the sender. Choose **Resume files** on the sender. Syncle reuses the folder approval for the same paired PC and unchanged batch while both apps remain open. After restarting, select the same files and folder again. Syncle verifies and skips matching completed files and restarts an incomplete file from byte zero. A conflicting name requires another folder or a renamed file. Temporary files are unencrypted and normally removed on interruption. After a crash, delete leftover `.syncle-*.part` files when Syncle is closed.
 

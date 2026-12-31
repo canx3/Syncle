@@ -1,6 +1,6 @@
 {
   "productName": "Syncle",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "identifier": "dev.syncle.transfer",
   "build": {
     "frontendDist": "ui"
@@ -9,7 +9,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Syncle",
+        "title": "Syncle 0.1.0-alpha.3",
         "width": 1030,
         "height": 780,
         "minWidth": 780,

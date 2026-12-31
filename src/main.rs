@@ -18,7 +18,8 @@ struct Plan {
     version: u8,
     items: Vec<Item>,
 }
-static INBOX: Mutex<Option<Plan>> = Mutex::new(None);
+type Batch = std::sync::Arc<Mutex<Plan>>;
+static INBOX: Mutex<Vec<Batch>> = Mutex::new(Vec::new());
 static IDS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 static FOLDERS: std::sync::LazyLock<Mutex<HashSet<String>>> =
@@ -206,7 +207,7 @@ fn scan_inventory() -> Res<serde_json::Value> {
     )
 }
 #[tauri::command]
-async fn transfer(ids: Vec<String>, settings_on: bool, usb: bool) -> Res<String> {
+async fn transfer(ids: Vec<String>, settings_on: bool, usb: bool, queued: bool) -> Res<String> {
     worker(move || {
         let available = IDS.lock().unwrap().clone();
         let mut items = vec![];
@@ -228,6 +229,8 @@ async fn transfer(ids: Vec<String>, settings_on: bool, usb: bool) -> Res<String>
         plan.check()?;
         if usb {
             transport::save(plan)
+        } else if queued {
+            lan::enqueue(plan)
         } else {
             lan::send(plan)
         }
@@ -253,8 +256,8 @@ async fn receive(code: Option<String>) -> Res<Option<Plan>> {
             Some(k) => Some(transport::open(k)?),
             None => lan::poll()?,
         };
-        if plan.is_some() {
-            *INBOX.lock().unwrap() = plan.clone();
+        if let Some(p) = &plan {
+            *INBOX.lock().unwrap() = vec![std::sync::Arc::new(Mutex::new(p.clone()))];
         }
         Ok(plan)
     })
@@ -266,7 +269,7 @@ async fn discard(keep: bool) -> Res<()> {
         if !keep {
             lan::stop();
         }
-        *INBOX.lock().unwrap() = None;
+        INBOX.lock().unwrap().clear();
         Ok(())
     })
     .await
@@ -311,10 +314,15 @@ fn install(i: &Item) -> Res<String> {
     .into())
 }
 #[tauri::command]
-async fn approve(id: String, settings: bool, recheck: bool) -> Res<String> {
+async fn approve(id: String, settings: bool, recheck: bool, batch: usize) -> Res<String> {
     worker(move || {
-        let mut guard = INBOX.lock().unwrap();
-        let plan = guard.as_mut().ok_or("No pending package")?;
+        let entry = INBOX
+            .lock()
+            .unwrap()
+            .get(batch)
+            .cloned()
+            .ok_or("No pending package")?;
+        let mut plan = entry.lock().unwrap();
         let pos = plan
             .items
             .iter()
@@ -394,8 +402,23 @@ async fn queue_pause(files: bool, value: bool) -> Res<()> {
     .await
 }
 #[tauri::command]
-async fn checkpoint(snapshot: lan::Snapshot) -> Res<bool> {
-    worker(move || lan::checkpoint(snapshot)).await
+async fn checkpoint(snapshot: lan::Snapshot) -> Res<(bool, Option<Plan>)> {
+    worker(move || {
+        let (paused, extra) = lan::checkpoint(snapshot)?;
+        if let Some(p) = &extra {
+            let mut inbox = INBOX.lock().unwrap();
+            if inbox.len() > 16 {
+                return Err("Queue limit reached".into());
+            }
+            inbox.push(std::sync::Arc::new(Mutex::new(p.clone())));
+        }
+        Ok((paused, extra))
+    })
+    .await
+}
+#[tauri::command]
+fn cancel_files() {
+    lan::files::CANCEL.store(true, std::sync::atomic::Ordering::Relaxed)
 }
 #[tauri::command]
 async fn resume_review() -> Res<bool> {
@@ -422,6 +445,7 @@ fn main() {
             file_progress,
             queue_pause,
             checkpoint,
+            cancel_files,
             resume_review,
             backups,
             restore,

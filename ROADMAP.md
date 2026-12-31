@@ -1,12 +1,21 @@
 # Syncle roadmap
 
-See the [changelog](CHANGELOG.md#unreleased) for completed changes by date. Checked items below are implemented locally unless marked as published.
+See the [changelog](CHANGELOG.md) for completed changes by date. Checked items below are implemented locally unless marked as published.
 
-## Planned LAN queue changes
+## Alpha.3 LAN changes
 
-- [ ] While a transfer is running, change **Send** to **Add to queue**. Let the sender queue another selection, including Windows preferences alone, without waiting for **New transfer**.
-- [ ] Show queued transfers and their approval status on both PCs. Let the recipient review each selection separately and exclude individual items while the current transfer continues.
-- [ ] When the current transfer finishes, start the next approved selection automatically. Keep unapproved selections pending for review.
+- [x] Allow pairing and reconnecting with no apps selected. Show **Send files** before connection and connect before opening the picker.
+- [x] Remember the last peer, distinguish saved reconnects from code pairing during discovery and allow more time to find a receiver.
+- [ ] Reproduce the reported reconnect failure on two PCs. Check saved peers across restarts, including duplicate display names, without deleting the pairing.
+- [x] Support **Cancel transfer** on either PC. Discard the current temporary file, keep completed files and reuse the connection.
+- [x] Compare encrypted loopback throughput with 512 KiB and 8 MiB control intervals. Use the larger interval for file transfers.
+- [x] Display file speed in Mbps and estimate remaining time from remaining bytes and the last five seconds of active transfer.
+- [ ] Repeat the 30 GB ZIP transfer on the original LAN. Compare the displayed speed, remaining time and actual completion time against the earlier 9–10 MiB/s result.
+- [x] Give the active arrow a brief vibration before stretching it in the direction of transfer. Return it to rest on pause.
+
+- [x] While a transfer is running, change **Send** to **Add to queue**. Let the sender queue another selection, including Windows preferences alone, without waiting for **New transfer**.
+- [x] Show queued transfers and their approval status on both PCs. Let the recipient review each selection separately and exclude individual items while the current transfer continues.
+- [x] When the current transfer finishes, start the next approved selection automatically. Keep unapproved selections pending for review.
 
 ## Transfer queue implemented locally
 
@@ -47,7 +56,7 @@ Keep the current visual style. Prioritize the two navigation controls.
 - [x] Let buttons shrink slightly on press and spring back on release. Fade app row backgrounds as selection changes.
 - [x] Pulse the status dot while connecting. Gently scale and fade dialogs into view. Blend colors when switching between light and dark themes.
 
-## v0.1.0-alpha.3 planning
+## v0.1.0-alpha.3 local build
 
 Checked items are implemented locally. The published baseline is [v0.1.0-alpha.2](CHANGELOG.md).
 
@@ -87,4 +96,4 @@ Local tests cover incorrect codes, DPAPI round trips, TCP disconnect, three cons
 - [ ] Check both themes, saved preference, context menu and icon visibility.
 - [ ] Test LAN and USB with two test PCs. Verify cancellation, approval, legacy file import, installation and settings backups.
 - [ ] Send several LAN transfers in a row between the same paired PCs. Verify that each transfer gets its own destination review and no new pairing code is required. Repeat after a manual disconnect and reconnect and after restarting the app. Check the displayed connection status at each step.
-- [x] Run the checks in [PROJECT.md](PROJECT.md). UI, inventory, ten Rust tests and locked build passed locally. Physical and live checks above remain pending.
+- [x] Run the checks in [PROJECT.md](PROJECT.md). UI, inventory, thirteen Rust tests including the timing comparison and locked build passed locally. Physical and live checks above remain pending.

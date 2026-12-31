@@ -49,15 +49,24 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
  run("filter=0;apps=inventory({ids:['Google.Chrome'],supported:[],names:[{name:'Google Chrome',icon:'broken'}]});render()");
  assert.equal(ids.list.children[0].children[1].textContent,'G');
  const calls=[];
- let failed=false;
+ let failed=false,offerExtra=false;
  const native=vm.createContext({
   document:context.document,localStorage:context.localStorage,
-  setInterval(){},setTimeout:fn=>queueMicrotask(fn),
+  setInterval(){},setTimeout:fn=>setTimeout(fn,1),
   window:{__TAURI__:{core:{invoke:async(cmd,args)=>{
    if(cmd==='scan')return {ids:['Example.Installed'],names:[],supported:[]};
    if(cmd==='installed_ids')return ['Example.Installed'];
    if(cmd==='peers')return [['Peer-a','Office'],['Peer-b','Laptop']];
    if(cmd==='receive')return {items:['Example.Installed','Example.New','Example.Skip'].map(id=>({id,prefs:{}}))};
+   if(cmd==='checkpoint'&&offerExtra){
+    offerExtra=false;
+    setTimeout(()=>{
+     assert.ok(!calls.includes('@windows'));
+     ids.inbox.children[5].children[0].checked=false;
+     ids.inbox.children[3].children[1].onclick();
+    },5);
+    return [false,{items:[{id:'@windows',prefs:{theme:1}},{id:'Skip.Extra',prefs:{}}]}];
+   }
    if(cmd==='approve'){
     calls.push(args.id);
     if(!failed&&args.id==='Example.New'){failed=true;throw Error('Unavailable')}
@@ -75,6 +84,11 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
  ids.retry.onclick();await pause();
  assert.deepEqual(calls,['Example.Installed','Example.New','Example.New']);
  assert.equal(ids.retry.hidden,true);
+ offerExtra=true;
+ ids.action.onclick();await pause();
+ await ids.action.onclick();
+ assert.equal(calls.at(-1),'@windows');
+ assert.ok(!calls.includes('Skip.Extra'));
  // Drop the connection during each native step. A successful step is never replayed.
  for(const step of [false,true])for(const success of [false,true]){
   const events=[];
@@ -119,7 +133,7 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
   assert.equal(ids.progress.value,100);
  }
  vm.runInContext("draw({names:['a','b','c'],index:1,done:1048576,bytes:1048576,total:2097152,elapsed:1000})",context);
- assert.match(ids.stats.textContent,/1 \/ 3 complete · 50% · 1.00 MiB\/s · 0m 1s left/);
+ assert.match(ids.stats.textContent,/1 \/ 3 complete · 50% .*8.4 Mbps · 0m 1s left/);
  await ids.pause.onclick();
  assert.equal(ids.pause.textContent,'Resume');
  await ids.pause.onclick();
@@ -131,6 +145,11 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
  run("selected.add('Google.Chrome')");
  run(report);
  assert.ok(run("selected.has('Google.Chrome')"));
+ run("canQueue=true;selected.clear();selected.add('Google.Chrome');inQueue.add('Google.Chrome');selected.add(win)");
+ assert.deepEqual([...run("sendSelection()")],['@windows']);
+ run("canQueue=false;selected.clear();connected=false;receiving=false;blocked=false;usb=false;paintConnection()");
+ assert.equal(ids.sendFiles.hidden,false);
+ assert.equal(ids.pair.hidden,false);
  console.log('UI OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

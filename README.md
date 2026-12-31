@@ -1,8 +1,29 @@
 # Syncle
 
-Transfer Windows apps and selected preferences between PCs over a private network or an encrypted file. Syncle uses Rust and Tauri 2. It runs on demand without a cloud account.
+Move your app selection and supported settings to another Windows PC. Review the changes on the receiving PC before installation. You can also send files directly over your local network.
 
-## First transfer (development build)
+[Download the Windows x64 prerelease](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.3) · [Release notes](RELEASE.md) · [Changelog](CHANGELOG.md)
+
+## How Syncle works
+
+1. **Select apps on the source PC.** Syncle matches installed apps to WinGet package IDs. Choose which IDs to send and whether to include supported settings. Icons, inventory details and installation paths stay on the source PC.
+2. **Deliver the selection.** Pair the PCs with a six-digit code on a trusted LAN, or save an encrypted USB package and share its key separately. Syncle runs on demand without a Syncle account.
+3. **Review on the destination PC.** Check each package ID and preference. Skip anything you want to keep as it is. The receiver must approve each selection before it runs.
+4. **Install and apply.** WinGet downloads missing apps from the internet on the destination PC. Syncle backs up affected preferences locally before applying changes. You can follow the queue on both PCs during LAN installation.
+
+For example, choosing Firefox sends its package ID. The destination downloads Firefox through WinGet. Your browsing history, passwords and signed-in sessions stay on the original PC.
+
+| What you want to move | What travels between PCs | What the destination needs |
+| --- | --- | --- |
+| Apps over LAN | Package IDs and selected preferences over an encrypted connection | Internet access for downloads |
+| Apps by USB | An encrypted plan and a separate key | The key and internet access for downloads |
+| Files over LAN | The files you select, sent directly between PCs | A destination folder and enough free space |
+
+Choose **Send files** for documents, ZIP archives and other files. The receiver reviews the names and selects a folder. Syncle verifies each file with SHA-256 before saving it.
+
+The alpha.3 executable is unsigned. Compare its SHA-256 hash with the release checksum. Use the same build on both PCs and protect pairing codes, USB keys and local backups.
+
+## First transfer
 
 1. Run the Windows x64 executable on both PCs as a standard user. Check that WebView2 and WinGet are available. Run `winget list` to verify the package source.
 2. In **Send**, cycle **All → Selected → Manual setup** to find registered desktop apps without a matching package. These entries are for local reference and require separate installation. Search for apps and select the packages to install. **Select visible** applies to the current filter. Windows preferences are a separate selection. Right-click a row to inspect it. Unavailable locations and IDs are disabled.

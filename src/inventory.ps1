@@ -36,7 +36,7 @@ function Record($name,$file,$dir,$version,$publisher,$prefs){
 $rows=@(
  foreach($p in Get-ItemProperty -Path $paths){
   if($p.SystemComponent -ne 1 -and !$p.ParentKeyName -and !$p.ReleaseType){
-   Record $p.DisplayName $p.DisplayIcon $p.InstallLocation $p.DisplayVersion $p.Publisher ''
+   Record $p.DisplayName $p.DisplayIcon $p.InstallLocation $p.DisplayVersion $p.Publisher '' | Select-Object *,@{Name='registered';Expression={$true}}
   }
  }
  $shell=New-Object -ComObject WScript.Shell

@@ -2,6 +2,12 @@
 
 See the [changelog](CHANGELOG.md) for completed changes by date. Checked items below are implemented locally unless marked as published.
 
+## Agreed after alpha.3
+
+- [x] Animate the upper arrow toward Receive and the lower arrow toward Send.
+- [ ] Select Windows preferences individually, compare destination values, skip unsupported preferences and back up changes.
+- [x] Show unmatched registered desktop apps in a separate Manual setup view.
+
 ## Alpha.3 LAN changes
 
 - [x] Allow pairing and reconnecting with no apps selected. Show **Send files** before connection and connect before opening the picker.

@@ -80,8 +80,8 @@ progress{accent-color:var(--accent);width:35%}
 #mark{position:relative;width:42px;height:32px;justify-self:center}
 #mark i{position:absolute;inset:-5px 0;background:center/contain no-repeat url(logo.png);transition:translate .22s ease-out}
 /* Keep the joined spine intact while the arrow stretches outward. */
-#mark.send #upper,#mark.receive #lower{animation:arrow 1.15s infinite;--dx:1;transform-origin:20% center}
-#mark.receive #lower{--dx:-1;transform-origin:80% center}
+#mark.receive #upper,#mark.send #lower{animation:arrow 1.15s infinite;--dx:1;transform-origin:20% center}
+#mark.send #lower{--dx:-1;transform-origin:80% center}
 @keyframes arrow{
  0%,100%{transform:none}
  12%{transform:scaleX(.93)}
@@ -117,16 +117,18 @@ button:active:not(:disabled){scale:.96;transition-duration:80ms}
 :root:not(.blend) nav button{transition:color .2s,scale .28s cubic-bezier(.2,.85,.3,1.6)}
 #upper{clip-path:inset(0 0 55% 0)}
 #lower{clip-path:inset(45% 0 0 0)}
-#mark.receive #upper{clip-path:inset(0 0 36% 0)}
-#mark.receive #lower{clip-path:inset(64% 0 0 0)}
-#mark.send::before,#mark.receive::before{
+#mark.send #upper{clip-path:inset(0 0 36% 0)}
+#mark.send #lower{clip-path:inset(64% 0 0 0)}
+#mark.receive::before,#mark.send::before{
  content:"";position:absolute;inset:-5px 0;background:center/contain no-repeat url(logo.png);
  filter:url(#tint);clip-path:inset(0 0 55%);animation:trail 1.15s infinite
 }
-#mark.receive::before{clip-path:inset(64% 0 0)}
+#mark.send::before{clip-path:inset(64% 0 0)}
 @keyframes trail{0%,30%,74%,100%{opacity:0}51%{opacity:.38}}
 
 #entries b{display:block;color:var(--text)}
 #cancelFiles{color:var(--text)}
 #connection{flex-wrap:wrap}
 #inbox .option{background:var(--card)}
+
+.manualHint{padding:8px 14px;font-size:13px}

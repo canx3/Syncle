@@ -30,7 +30,7 @@ async function task(fn){
 }
 function visible(){
  const q=$('query').value.toLowerCase().trim();
- return apps.filter(a=>(!filter||selected.has(a.id))&&(a.name+' '+a.id).toLowerCase().includes(q));
+ return apps.filter(a=>(filter===2?a.manual:!a.manual&&(!filter||selected.has(a.id)))&&(a.name+' '+a.id).toLowerCase().includes(q));
 }
 function update(){
  const ids=visible().map(a=>a.id).filter(Boolean),n=ids.filter(x=>selected.has(x)).length;
@@ -43,16 +43,18 @@ function update(){
 function render(){
  const list=$('list');list.replaceChildren();
  const rows=visible();
- txt('filter',['All','Selected'][filter]+' ▾');
+ txt('filter',['All','Selected','Manual setup'][filter]+' ▾');
+ if(filter===2)list.append(element('p','manualHint','Registered desktop apps without a matching package. Install these separately on the other PC.'));
  if(!rows.length)list.append(element('p','empty','No matching apps.'));
  rows.forEach((a,index)=>{
  const row=element('label','row',''),box=document.createElement('input');
  box.type='checkbox';box.disabled=!a.id;box.checked=selected.has(a.id);
  box.onchange=()=>{if(box.checked)selected.add(a.id);else selected.delete(a.id);filter===1?render():update()};
  const tile=element('span','tile',a.name.slice(0,1).toUpperCase());tile.style.background=colors[a.color%colors.length];
- const info=element('div','info','');info.append(element('b','',a.name),element('small','',a.id===win?'Theme, transparency and File Explorer':a.id));
+ const info=element('div','info','');info.append(element('b','',a.name),element('small','',a.id===win?'Theme, transparency and File Explorer':a.manual?[a.publisher,a.version].filter(Boolean).join(' · '):a.id));
  const prefs=a.id===win||a.support&&$('prefs').checked;
  row.append(box,tile,info);
+ if(a.manual)row.append(element('span','badge','Manual setup'));
  if(prefs)row.append(element('span','badge ok',a.id===win?'System':'With settings'));
  if(a.icon){
   const img=element('img','appIcon','');img.alt='';
@@ -100,7 +102,12 @@ function inventory(d){
   const key=normalized(data.name);
   if(!key)continue;
   let a=index.get(key);
-  if(!a)continue;
+  if(!a){
+   if(!data.registered)continue;
+   a={name:data.name,id:'',manual:true};
+   index.set(key,a);
+   result.push(a);
+  }
   for(const k of ['icon','dir','prefs','publisher','version'])if(data[k]&&!a[k])a[k]=data[k];
  }
  return result.map((a,color)=>({...a,color}));
@@ -122,7 +129,7 @@ function menu(e,a){
  $('copy').disabled=!a.id||a.id===win;
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(a.id);note('Package ID copied.')}catch{note('Clipboard unavailable.')}};
  $('details').onclick=()=>{
-  txt('fields',[a.name,a.publisher,a.version&&'Version '+a.version,a.id!==win&&a.id,'Location: '+(a.dir||'Unavailable'),'Settings: '+(a.prefs||(a.id===win?'Windows registry':'Unavailable')),a.support?'Supports settings transfer':'App only'].filter(Boolean).join('\n'));
+  txt('fields',[a.name,a.publisher,a.version&&'Version '+a.version,a.id!==win&&a.id,'Location: '+(a.dir||'Unavailable'),'Settings: '+(a.prefs||(a.id===win?'Windows registry':'Unavailable')),a.support?'Supports settings transfer':(a.manual?'Manual setup':'App only')].filter(Boolean).join('\n'));
   $('detail').showModal();
  };
  show('menu',true);
@@ -258,7 +265,7 @@ if(invoke){
   try{await refreshConnection()}catch(e){note(e)}finally{checking=false}
  },200);
 }
-$('query').oninput=render;$('filter').onclick=()=>{filter=(filter+1)%2;render()};
+$('query').oninput=render;$('filter').onclick=()=>{filter=(filter+1)%3;render()};
 $('prefs').onchange=render;$('refresh').onclick=scan;
 $('all').onchange=()=>{for(const a of visible())if(a.id)$('all').checked?selected.add(a.id):selected.delete(a.id);render()};
 function reset(){
@@ -580,7 +587,7 @@ $('history').onclick=()=>task(async()=>{
 let motionState='',lastRows='',fileStart=0,fileLast=0,fileIdle=0;
 function motion(state){
  if(state===motionState)return;
- const moving=$(motionState==='send'?'upper':'lower');
+ const moving=$(motionState==='receive'?'upper':'lower');
  if((motionState==='send'||motionState==='receive')&&window.getComputedStyle&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
  const x=window.getComputedStyle(moving).transform;
  moving.animate([{transform:x},{transform:'none'}],{duration:180,easing:'ease-out'});

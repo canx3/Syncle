@@ -5,7 +5,7 @@ Transfer Windows apps and selected preferences between PCs over a private networ
 ## First transfer (development build)
 
 1. Run the Windows x64 executable on both PCs as a standard user. Check that WebView2 and WinGet are available. Run `winget list` to verify the package source.
-2. In **Send**, only matched WinGet packages and Windows preferences appear. Search for apps and select the packages to install. **Select visible** applies to the current filter. Windows preferences are a separate selection. Right-click a row to inspect it. Unavailable locations and IDs are disabled.
+2. In **Send**, cycle **All → Selected → Manual setup** to find registered desktop apps without a matching package. These entries are for local reference and require separate installation. Search for apps and select the packages to install. **Select visible** applies to the current filter. Windows preferences are a separate selection. Right-click a row to inspect it. Unavailable locations and IDs are disabled.
 3. Choose a route.
    - **Local Network** — Use the same development build on both PCs. On the destination choose **Receive → Generate code**. On the sender choose **Pair PC** and enter the six digits within three minutes, then select **Send**. A failed pairing attempt requires a fresh code. Delivery confirms receipt only.
    - **USB** — Save the encrypted file and keep its key separate. On the destination choose **Receive → USB → Open file** and enter the key. Legacy .ayna files are supported. Protect both file and key as they can be reused.

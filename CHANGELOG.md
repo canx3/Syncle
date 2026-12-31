@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-31
+
+- Animate the upper arrow toward Receive and the lower arrow toward Send.
+- Find unmatched registered desktop apps in Manual setup. These entries stay local.
+
 ## Syncle v0.1.0-alpha.3 — 2026-12-31
 
 - Choose **Send files** before connecting. Syncle can pair or reconnect with an empty app selection and remembers the last PC.

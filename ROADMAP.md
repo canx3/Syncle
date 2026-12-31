@@ -2,6 +2,12 @@
 
 See the [changelog](CHANGELOG.md#unreleased) for completed changes by date. Checked items below are implemented locally unless marked as published.
 
+## Planned LAN queue changes
+
+- [ ] While a transfer is running, change **Send** to **Add to queue**. Let the sender queue another selection, including Windows preferences alone, without waiting for **New transfer**.
+- [ ] Show queued transfers and their approval status on both PCs. Let the recipient review each selection separately and exclude individual items while the current transfer continues.
+- [ ] When the current transfer finishes, start the next approved selection automatically. Keep unapproved selections pending for review.
+
 ## Transfer queue implemented locally
 
 - [x] Show both PCs the current item, queued and completed items, overall progress, transfer speed and estimated time remaining. Support manual pause and resume.

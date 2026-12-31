@@ -4,9 +4,9 @@ Syncle helps users set up another Windows PC by sending WinGet package IDs and s
 
 ## Current baseline
 
-- [v0.1.0-alpha.2](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.2) is the published private prerelease. The executable is unsigned.
-- Local checks passed for the UI, Windows inventory, three Rust tests and the release build. The user confirmed WinGet is installed. Live installation and end-to-end transfers between two PCs remain unverified.
-- The alpha.2 UI still shows local-only entries. The user reported broken icons and unwanted components. See [ROADMAP.md](ROADMAP.md).
+- [v0.1.0-alpha.3](https://github.com/canx3/Syncle/releases/tag/v0.1.0-alpha.3) is the published private prerelease. The executable is unsigned.
+- Local checks passed for the UI, Windows inventory, thirteen Rust tests and the release build. The user confirmed WinGet is installed. Live installation and end-to-end transfers between two PCs remain unverified.
+- See [ROADMAP.md](ROADMAP.md) for remaining physical tests.
 
 ## Local alpha.3 build
 
@@ -53,7 +53,7 @@ The packaged copy is `dist\Syncle-Windows-x64.exe`. A Cargo build alone does not
 
 At the alpha.2 handoff, this folder used `.syncle-history` because the original session could not create `.git`. If standard Git discovery fails, inspect the local tree from this folder with `git --git-dir=.syncle-history --work-tree=. status -sb`.
 
-Local alpha.2 work ended at `ed5ab22`. The GitHub release points to `5130ef5` because files were committed separately through GitHub. The user confirmed read access from their own PowerShell. Agent access and history reconciliation remain unverified. Check current state before syncing. The local history backup is `dist\Syncle.bundle`.
+Local alpha.2 work ended at `ed5ab22`. The GitHub release points to `5130ef5` because files were committed separately through GitHub. The user confirmed read access from their own PowerShell. Merge 8bbb627 preserved both histories and was published privately as v0.1.0-alpha.3. GitHub asset hashes matched the local package. Check current state before syncing. The local history backup is `dist\Syncle.bundle`.
 
 On 2026-12-30, `ed5ab22` added diagnostics for missing WinGet aliases and empty exports. The next local commit, `b78a750`, captures the combined development work from 2026-12-31. The first Unreleased entries were reconstructed from the implementation, tests and project conversations. Individual intermediate versions were never committed. The alpha.2 bundle predates this work.
 

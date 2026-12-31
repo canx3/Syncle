@@ -16,6 +16,8 @@
 
 #### App selection and settings
 
+- Clear each completed app on the sender when the receiver confirms success over LAN. Keep skipped and failed apps selected.
+
 - Show transferable WinGet matches and Windows preferences. Hide local-only entries, Windows SDK build 28000 and PawnIO. Keep initials visible until an app icon loads.
 - Save named selection profiles and reuse them on the sending PC.
 - Review which apps need installation, are already installed or only need settings. Exclude individual entries and retry failed steps separately.

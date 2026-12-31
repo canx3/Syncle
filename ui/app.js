@@ -158,7 +158,7 @@ function transfer(code){
  }
  note(!invoke?'Demo ready. Switch to Receive to review it.':usb?'Encrypted file saved.':'Delivered. Approve installation on the receiving PC.');
  motion('');
- if(invoke&&!usb){blocked=true;update();paintConnection()}
+ if(invoke&&!usb){confirmedApps.clear();blocked=true;update();paintConnection()}
  if(key)modal('File key','Save this key separately. You will need it to open the file.','Done',null,key);
  });
 }
@@ -178,6 +178,16 @@ function paintConnection(){
   txt('token','');txt('title','Ready to receive');txt('help','Send a selection from the paired PC.');
  }
 }
+const confirmedApps=new Set();
+function clearCompletedApps(rows){
+ let changed=false;
+ for(const [id,stage] of rows){
+  if(stage!=='Done'||id===win||confirmedApps.has(id))continue;
+  confirmedApps.add(id);
+  if(selected.delete(id))changed=true;
+ }
+ if(changed)render();
+}
 async function refreshConnection(){
  const sid=session;
  const state=await invoke('connection');
@@ -187,9 +197,15 @@ async function refreshConnection(){
  if(state[2])peerId=state[2];
  if(!receiving){
  blocked=connected&&!state[4];interrupted=!!state[5];
- if(state[3]){if(!remoteQueue)note('');remoteQueue=true;draw(state[3]);if(state[3].finished)manual=false}
+ if(state[3]){
+  if(!remoteQueue)note('');
+  remoteQueue=true;
+  clearCompletedApps(state[3].rows);
+  draw(state[3]);
+  if(state[3].finished)manual=false;
+ }
  else if(remoteQueue&&!tracking){
- if(connected){remoteQueue=false;hideQueue();note('Ready for another transfer.')}
+ if(connected){remoteQueue=false;confirmedApps.clear();hideQueue();note('Ready for another transfer.')}
  else {motion('');txt('progressText','Disconnected · Reconnect to continue');show('pause',false)}
  }
  update();

@@ -124,6 +124,13 @@ const pause=()=>new Promise(r=>setTimeout(r,20));
  assert.equal(ids.pause.textContent,'Resume');
  await ids.pause.onclick();
  assert.equal(ids.pause.textContent,'Pause');
+ run("selected.clear();selected.add('Google.Chrome');selected.add('Keep');selected.add('Retry');selected.add(win);filter=1");
+ const report="clearCompletedApps([['Google.Chrome','Done'],['Keep','Skipped'],['Retry','Failed'],[win,'Done']])";
+ run(report);
+ assert.deepEqual([...run('selected')],['Keep','Retry','@windows']);
+ run("selected.add('Google.Chrome')");
+ run(report);
+ assert.ok(run("selected.has('Google.Chrome')"));
  console.log('UI OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

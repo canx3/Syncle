@@ -10,6 +10,8 @@ See the [changelog](CHANGELOG.md#unreleased) for completed changes by date. Chec
 
 ## Transfer queue implemented locally
 
+- [x] Clear completed apps from the sender's selection as the receiver confirms each success.
+
 - [x] Show both PCs the current item, queued and completed items, overall progress, transfer speed and estimated time remaining. Support manual pause and resume.
 - [x] Pause the queue on connection loss. After reconnecting, resume at the interrupted app. Check which installation and settings steps succeeded, retry the unfinished step from the beginning and skip completed work. Preserve the recipient's approval and exclusions.
 - [x] Restart an interrupted file from byte zero and skip completed files.

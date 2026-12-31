@@ -142,6 +142,77 @@ pub fn collect(id: &str) -> Res<Prefs> {
     values.retain(|k, v| allowed(id, k, v));
     Ok(values)
 }
+#[derive(serde::Serialize)]
+pub struct Backup {
+    name: String,
+    id: String,
+    date: u64,
+    values: Prefs,
+}
+fn directory() -> Res<PathBuf> {
+    Ok(
+        PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?)
+            .join("Syncle")
+            .join("Backups"),
+    )
+}
+fn load_backup(path: PathBuf) -> Option<Backup> {
+    let name = path.file_name()?.to_str()?.to_owned();
+    let (id, suffix) = name.strip_suffix(".json")?.rsplit_once('-')?;
+    if !supported(id) || suffix.len() != 16 || !suffix.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let meta = path.symlink_metadata().ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let date = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_millis() as u64;
+    let mut values: Prefs = json5::from_str(
+        fs::read_to_string(path)
+            .ok()?
+            .trim_start_matches('\u{feff}'),
+    )
+    .ok()?;
+    values.retain(|k, v| allowed(id, k, v));
+    Some(Backup {
+        id: id.into(),
+        name,
+        date,
+        values,
+    })
+}
+pub fn backups() -> Res<Vec<Backup>> {
+    let dir = directory()?;
+    if !dir.exists() {
+        return Ok(vec![]);
+    }
+    let mut list: Vec<_> = fs::read_dir(dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter_map(|e| load_backup(e.path()))
+        .collect();
+    list.sort_by_key(|b| std::cmp::Reverse(b.date));
+    Ok(list)
+}
+pub fn restore(name: String, keys: Vec<String>) -> Res<()> {
+    let mut backup = backups()?
+        .into_iter()
+        .find(|b| b.name == name)
+        .ok_or("Backup unavailable")?;
+    backup.values.retain(|k, _| keys.contains(k));
+    if backup.values.is_empty() {
+        return Err("Select settings to restore".into());
+    }
+    apply(&Item {
+        id: backup.id,
+        prefs: backup.values,
+    })
+}
 pub fn apply(i: &Item) -> Res<()> {
     if i.prefs.is_empty() {
         return Ok(());
@@ -150,9 +221,7 @@ pub fn apply(i: &Item) -> Res<()> {
         return Err("Invalid setting".into());
     }
     let mut current = read(&i.id)?;
-    let backup = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?)
-        .join("Syncle")
-        .join("Backups");
+    let backup = directory()?;
     fs::create_dir_all(&backup).map_err(|e| e.to_string())?;
     let base = backup.join(format!("{}-{:016x}.json", i.id, rand::random::<u64>()));
     if i.id == WIN {
@@ -190,4 +259,15 @@ fn excludes_commands() {
     assert!(allowed(id, "editor.fontSize", &Value::from(14)));
     assert!(!allowed(id, "git.path", &Value::from("other.exe")));
     assert!(!allowed(WIN, "Hidden", &Value::from(10)));
+}
+#[test]
+fn backup_filters_unsupported_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir
+        .path()
+        .join("Microsoft.VisualStudioCode-0123456789abcdef.json");
+    fs::write(&file, r#"{"editor.fontSize":15,"unsafe.command":"ignore"}"#).unwrap();
+    let b = load_backup(file).unwrap();
+    assert_eq!(b.values.len(), 1);
+    assert_eq!(b.values["editor.fontSize"], 15);
 }

@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod lan;
 mod settings;
 mod transport;
 use serde::{Deserialize, Serialize};
@@ -205,7 +206,7 @@ fn scan_inventory() -> Res<serde_json::Value> {
     )
 }
 #[tauri::command]
-async fn transfer(ids: Vec<String>, settings_on: bool, code: String) -> Res<String> {
+async fn transfer(ids: Vec<String>, settings_on: bool, usb: bool) -> Res<String> {
     worker(move || {
         let available = IDS.lock().unwrap().clone();
         let mut items = vec![];
@@ -225,20 +226,32 @@ async fn transfer(ids: Vec<String>, settings_on: bool, code: String) -> Res<Stri
         }
         let plan = Plan { version: 1, items };
         plan.check()?;
-        transport::send(plan, code)
+        if usb {
+            transport::save(plan)
+        } else {
+            lan::send(plan)
+        }
     })
     .await
 }
 #[tauri::command]
-fn listen() -> Res<String> {
-    transport::start()
+async fn listen(reconnect: bool, peer: String) -> Res<String> {
+    worker(move || lan::start(reconnect, peer)).await
+}
+#[tauri::command]
+async fn connect(code: String, peer: String) -> Res<()> {
+    worker(move || lan::connect(code, peer)).await
+}
+#[tauri::command]
+async fn connection() -> Res<lan::Status> {
+    worker(|| Ok(lan::status())).await
 }
 #[tauri::command]
 async fn receive(code: Option<String>) -> Res<Option<Plan>> {
     worker(move || {
         let plan = match code {
             Some(k) => Some(transport::open(k)?),
-            None => transport::poll()?,
+            None => lan::poll()?,
         };
         if plan.is_some() {
             *INBOX.lock().unwrap() = plan.clone();
@@ -248,16 +261,23 @@ async fn receive(code: Option<String>) -> Res<Option<Plan>> {
     .await
 }
 #[tauri::command]
-async fn discard() -> Res<()> {
-    worker(|| {
-        transport::stop();
+async fn discard(keep: bool) -> Res<()> {
+    worker(move || {
+        if !keep {
+            lan::stop();
+        }
         *INBOX.lock().unwrap() = None;
         Ok(())
     })
     .await
 }
 fn install(i: &Item) -> Res<String> {
-    if i.id != WIN {
+    let installed = IDS
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|id| id.eq_ignore_ascii_case(&i.id));
+    if i.id != WIN && !installed {
         let o = winget()?
             .args([
                 "install",
@@ -280,43 +300,142 @@ fn install(i: &Item) -> Res<String> {
                 o.status.code()
             ));
         }
+        IDS.lock().unwrap().push(i.id.clone());
     }
-    settings::apply(i).map_err(|e| format!("Settings error - {e}"))?;
-    Ok(if i.prefs.is_empty() {
-        "Installed".into()
+
+    Ok(if installed {
+        "Already installed"
     } else {
-        format!("{} settings applied", i.prefs.len())
-    })
+        "Installed"
+    }
+    .into())
 }
 #[tauri::command]
-async fn approve(id: String) -> Res<String> {
+async fn approve(id: String, settings: bool, recheck: bool) -> Res<String> {
     worker(move || {
-        let item = {
-            let mut guard = INBOX.lock().unwrap();
-            let p = guard.as_mut().ok_or("No pending package")?;
-            let pos = p
-                .items
-                .iter()
-                .position(|i| i.id == id)
-                .ok_or("Package not found")?;
-            p.items.remove(pos)
+        let mut guard = INBOX.lock().unwrap();
+        let plan = guard.as_mut().ok_or("No pending package")?;
+        let pos = plan
+            .items
+            .iter()
+            .position(|i| i.id == id)
+            .ok_or("Package not found")?;
+        let item = &plan.items[pos];
+        let result = if settings {
+            if item.id != WIN
+                && !IDS
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|id| id.eq_ignore_ascii_case(&item.id))
+            {
+                return Err("Install first".into());
+            }
+            settings::apply(item).map_err(|e| format!("Settings error - {e}"))?;
+            format!("{} settings applied", item.prefs.len())
+        } else {
+            if recheck
+                && packages()?
+                    .iter()
+                    .any(|id| id.eq_ignore_ascii_case(&item.id))
+            {
+                IDS.lock().unwrap().push(item.id.clone());
+            }
+            let result = install(item)?;
+            if !item.prefs.is_empty() {
+                return Ok("Installed".into());
+            }
+            result
         };
-        install(&item)
+        plan.items.remove(pos);
+        Ok(result)
     })
     .await
 }
+#[tauri::command]
+fn installed_ids() -> Vec<String> {
+    IDS.lock().unwrap().clone()
+}
+#[tauri::command]
+fn accent() -> Option<[u8; 3]> {
+    use windows::UI::ViewManagement::{UIColorType, UISettings};
+    let c = UISettings::new()
+        .ok()?
+        .GetColorValue(UIColorType::Accent)
+        .ok()?;
+    Some([c.R, c.G, c.B])
+}
+#[tauri::command]
+fn peers() -> Vec<(String, String)> {
+    lan::peers()
+}
+#[tauri::command]
+async fn forget(id: String) -> Res<()> {
+    worker(move || lan::forget(id)).await
+}
+#[tauri::command]
+async fn send_files(resume: bool) -> Res<()> {
+    worker(move || lan::send_files(resume)).await
+}
+#[tauri::command]
+fn file_progress() -> Option<lan::files::Progress> {
+    lan::files::PROGRESS.lock().unwrap().clone()
+}
+#[tauri::command]
+async fn queue_pause(files: bool, value: bool) -> Res<()> {
+    if files {
+        lan::files::PAUSED.store(value, std::sync::atomic::Ordering::Relaxed);
+        return Ok(());
+    }
+    worker(move || {
+        lan::pause_sender(value);
+        Ok(())
+    })
+    .await
+}
+#[tauri::command]
+async fn checkpoint(snapshot: lan::Snapshot) -> Res<bool> {
+    worker(move || lan::checkpoint(snapshot)).await
+}
+#[tauri::command]
+async fn resume_review() -> Res<bool> {
+    worker(lan::resume_review).await
+}
+#[tauri::command]
+async fn backups() -> Res<Vec<settings::Backup>> {
+    worker(settings::backups).await
+}
+#[tauri::command]
+async fn restore(name: String, keys: Vec<String>) -> Res<()> {
+    worker(move || settings::restore(name, keys)).await
+}
 fn main() {
+    let mut context = tauri::generate_context!();
+    context.set_default_window_icon(tauri::image::default_window_icon_from_app_icon_resource());
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            installed_ids,
+            accent,
+            peers,
+            forget,
+            send_files,
+            file_progress,
+            queue_pause,
+            checkpoint,
+            resume_review,
+            backups,
+            restore,
             open_location,
             scan,
             transfer,
             listen,
+            connect,
+            connection,
             receive,
             discard,
             approve
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Could not start Syncle");
 }
 #[test]
@@ -332,4 +451,8 @@ fn restrict_package_ids() {
     ] {
         assert!(!valid(id));
     }
+}
+#[test]
+fn windows_accent_available() {
+    assert!(accent().is_some());
 }

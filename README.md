@@ -2,23 +2,51 @@
 
 Transfer Windows apps and selected preferences between PCs over a private network or an encrypted file. Syncle uses Rust and Tauri 2. It runs on demand without a cloud account.
 
-## First transfer
+## First transfer (development build)
 
 1. Run the Windows x64 executable on both PCs as a standard user. Check that WebView2 and WinGet are available. Run `winget list` to verify the package source.
-2. In **Send**, search for apps and select the packages to install. **Select visible** applies to the current filter. Windows preferences are a separate selection. Right-click a row to inspect it. Unavailable locations and IDs are disabled.
+2. In **Send**, only matched WinGet packages and Windows preferences appear. Search for apps and select the packages to install. **Select visible** applies to the current filter. Windows preferences are a separate selection. Right-click a row to inspect it. Unavailable locations and IDs are disabled.
 3. Choose a route.
-   - **Local Network** — On the destination choose **Receive → Generate code**. Paste the full IP/code on the sender within three minutes. Use a trusted private IPv4 network with TCP port 42176 available. A VPN can affect address selection. Delivery confirms receipt only.
+   - **Local Network** — Use the same development build on both PCs. On the destination choose **Receive → Generate code**. On the sender choose **Pair PC** and enter the six digits within three minutes, then select **Send**. A failed pairing attempt requires a fresh code. Delivery confirms receipt only.
    - **USB** — Save the encrypted file and keep its key separate. On the destination choose **Receive → USB → Open file** and enter the key. Legacy .ayna files are supported. Protect both file and key as they can be reused.
-4. Close affected apps. Review all IDs and settings on the destination. Approval accepts WinGet source and package agreements for the entire list. Inspect terms first with `winget show --id VideoLAN.VLC --exact --source winget`, substituting each ID. Cancel to reject the list. Some installers require elevation.
-5. Check individual results. Restart affected apps or sign back into Windows if needed.
+4. Close affected apps. Review the planned installation, settings-only changes and already installed packages on the destination. Uncheck anything to skip. Approval accepts WinGet source and package agreements for the selected items. Inspect terms first with `winget show --id VideoLAN.VLC --exact --source winget`, substituting each ID. Cancel to reject the list. Some installers require elevation.
+5. Check individual results. Use **Retry failed** to repeat just the failed items before starting another transfer. Restart affected apps or sign back into Windows if needed.
+
+## App availability
+
+WinGet downloads compatible packages on the destination and does not request upgrades. Internet access is needed for downloads even with USB. App plans exclude installers, credentials, documents, licenses, extensions and browser profiles. Registry, shortcut and AppX matches are best effort. Unmatched local entries are hidden. Icons fall back to initials.
+
+## Transfer queue
+
+Use the same queue-enabled build on both PCs. Expand the progress summary to see queued, current, skipped and completed items. File speed is measured in MiB/s. App speed and remaining time are estimates based on completed items. A large installation can take longer than the estimate.
+
+Select **Pause** on either PC and **Resume** on the same PC. Files pause between blocks. Syncle lets a running installer or settings operation finish before pausing. For a USB import, the queue runs on the destination only.
+
+If the connection drops during an approved app transfer, leave both windows open. Choose **Reconnect** in the destination queue first, then **Reconnect** on the sender. The destination keeps its approval and exclusions, checks the result of the active step and retries unfinished work. **End queue** abandons pending work. Closing Syncle clears the queue.
+
+## Repeat transfers
+
+After approval and installation, select **New transfer** on the destination. Canceling a review also makes a connected receiver ready again. Each transfer requires separate approval. **Disconnect** closes the connection and clears the pending review. To resume after disconnecting or restarting, choose **Receive → Reconnect** on the destination, then **Reconnect** on the sender. Click the connection status while disconnected to select or forget a saved PC. Select the other computer on each side before reconnecting. Forgetting a PC removes its local entry. The other PC keeps its own copy until removed.
+
+## Profiles and appearance
+
+Select apps and choose whether to include app settings. Choose **Profiles → Save current selection** and give it a name. Saving the same name updates the profile. Loading one skips unavailable apps. Profiles store package IDs and the settings switch locally. Syncle reads the current settings when sending.
+
+The light and dark themes use the Windows accent color for primary buttons and selected tabs. Syncle checks for color changes every two seconds.
+
+## Send files over LAN
+
+Pair or reconnect and wait until the destination is ready. Choose **Send files** and select up to 100 individual files with distinct names. The recipient chooses a folder and checks the file list and free space before accepting. Files are saved without opening them. Only accept files you expect. USB packages carry app plans.
+
+If a file transfer stops, reconnect on the destination first, then on the sender. Choose **Resume files** on the sender. Syncle reuses the folder approval for the same paired PC and unchanged batch while both apps remain open. After restarting, select the same files and folder again. Syncle verifies and skips matching completed files and restarts an incomplete file from byte zero. A conflicting name requires another folder or a renamed file. Temporary files are unencrypted and normally removed on interruption. After a crash, delete leftover `.syncle-*.part` files when Syncle is closed.
+
+Use a trusted private IPv4 network that allows UDP broadcast discovery and TCP connections on port 42176. Start only one receiver at a time. VPNs and guest network isolation can prevent discovery. Older IP/code LAN builds are incompatible. USB files remain compatible.
 
 ## Scope and recovery
 
-WinGet downloads compatible packages on the destination and does not request upgrades. Internet access is needed for downloads even with USB. Installers, credentials, documents, licenses, extensions and browser profiles are excluded. Registry, shortcut and AppX matches are best effort. Local-only entries cannot be installed. Icons fall back to initials.
+Supported settings include selected Windows appearance and Explorer options, Windows Terminal and Preview preferences, and editor settings for VS Code, Insiders, VSCodium, Cursor and Windsurf. See [the allowlist](src/settings.rs). Only saved values are sent. Transfers use ChaCha20-Poly1305 with a limit of 500 entries and 2 MB. Keep pairing codes and file keys private. Anyone with a valid pairing code can attempt to pair.
 
-Supported settings include selected Windows appearance and Explorer options, Windows Terminal and Preview preferences, and editor settings for VS Code, Insiders, VSCodium, Cursor and Windsurf. See [the allowlist](src/settings.rs). Only saved values are sent. Transfers use ChaCha20-Poly1305 with a limit of 500 entries and 2 MB. Anyone with the code can create a package.
-
-Local backups in `%LOCALAPPDATA%\Syncle\Backups` are unencrypted and may contain sensitive settings. To restore an editor or terminal file, close the app and copy its backup over settings.json. Formatting and comments may be lost when merging. Windows backups contain previously present values only. Restore those manually using the HKCU paths in src/settings.rs. Partial failures do not roll back completed steps.
+Local backups in `%LOCALAPPDATA%\Syncle\Backups` are unencrypted and may contain sensitive settings. Choose **Backups**, review a dated entry and select the supported settings to restore. Close the affected app before clicking **Restore selected**. Syncle backs up existing settings before applying the selection. To restore an entire editor or terminal file manually, close the app and copy its backup over settings.json. Formatting and comments may be lost when merging. Windows backups contain previously present values only. Partial failures do not roll back completed steps.
 
 ## Development
 

@@ -2,16 +2,8 @@ use crate::{Plan, Res};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
 use chacha20poly1305::{aead::Aead, ChaCha20Poly1305, KeyInit, Nonce};
 use rand::{rngs::OsRng, RngCore};
-use std::{
-    io::{Read, Write},
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
-    sync::Mutex,
-    time::{Duration, Instant},
-};
+use std::io::Read;
 const MAX: usize = 2_000_000;
-const PORT: u16 = 42176;
-static SESSION: Mutex<Option<(TcpListener, String, Instant)>> = Mutex::new(None);
-
 fn key() -> String {
     let mut k = [0; 32];
     OsRng.fill_bytes(&mut k);
@@ -46,99 +38,16 @@ fn unseal(data: &[u8], code: &str) -> Res<Plan> {
     p.check()?;
     Ok(p)
 }
-pub fn start() -> Res<String> {
-    let mut s = SESSION.lock().unwrap();
-    *s = None;
-    let ip = local_ip_address::local_ip().map_err(|e| e.to_string())?;
-    let std::net::IpAddr::V4(ip) = ip else {
-        return Err("A local IPv4 address is required".into());
-    };
-    if !ip.is_private() {
-        return Err("A private IPv4 network is required".into());
-    }
-    let l = TcpListener::bind((ip, PORT)).map_err(|e| e.to_string())?;
-    l.set_nonblocking(true).map_err(|e| e.to_string())?;
+pub fn save(p: Plan) -> Res<String> {
     let k = key();
-    let code = format!("{ip}/{k}");
-    *s = Some((l, k, Instant::now()));
-    Ok(code)
-}
-pub fn stop() {
-    *SESSION.lock().unwrap() = None;
-}
-pub fn poll() -> Res<Option<Plan>> {
-    let mut s = SESSION.lock().unwrap();
-    let Some((l, k, t)) = s.as_ref() else {
-        return Ok(None);
-    };
-    if t.elapsed() > Duration::from_secs(180) {
-        *s = None;
-        return Err("Code expired".into());
-    }
-    let mut stream = match l.accept() {
-        Ok((stream, addr)) if matches!(addr,SocketAddr::V4(a) if a.ip().is_private()) => stream,
-        Ok(_) => return Ok(None),
-        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(None),
-        Err(e) => return Err(e.to_string()),
-    };
-    stream
-        .set_read_timeout(Some(Duration::from_secs(4)))
-        .map_err(|e| e.to_string())?;
-    let mut bytes = Vec::new();
-    let begin = Instant::now();
-    let mut buf = [0; 8192];
-    loop {
-        let n = stream.read(&mut buf).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        if bytes.len() + n > MAX || begin.elapsed() > Duration::from_secs(6) {
-            return Err("Transfer limit exceeded".into());
-        }
-        bytes.extend_from_slice(&buf[..n]);
-    }
-    let p = unseal(&bytes, k)?;
-    *s = None;
-    let _ = stream.write_all(b"OK");
-    Ok(Some(p))
-}
-pub fn send(p: Plan, code: String) -> Res<String> {
-    if code.is_empty() {
-        let k = key();
-        let bytes = seal(&p, &k)?;
-        let path = rfd::FileDialog::new()
-            .set_file_name("Transfer.syncle")
-            .add_filter("Syncle", &["syncle", "ayna"])
-            .save_file()
-            .ok_or("Save cancelled")?;
-        std::fs::write(path, bytes).map_err(|e| e.to_string())?;
-        return Ok(k);
-    }
-    let (ip, k) = code
-        .trim()
-        .split_once('/')
-        .ok_or("Enter the receiver IP/code")?;
-    let ip: Ipv4Addr = ip.parse().map_err(|_| "Invalid IP address")?;
-    if !ip.is_private() {
-        return Err("A private IPv4 network is required".into());
-    }
-    let bytes = seal(&p, k)?;
-    let mut stream =
-        TcpStream::connect_timeout(&SocketAddr::from((ip, PORT)), Duration::from_secs(6))
-            .map_err(|e| e.to_string())?;
-    let timeout = Some(Duration::from_secs(12));
-    let mut ack = [0; 2];
-    stream
-        .set_write_timeout(timeout)
-        .and_then(|_| stream.set_read_timeout(timeout))
-        .and_then(|_| stream.write_all(&bytes))
-        .and_then(|_| stream.shutdown(std::net::Shutdown::Write))
-        .and_then(|_| stream.read_exact(&mut ack))
-        .map_err(|e| e.to_string())?;
-    if &ack != b"OK" {
-        return Err("Delivery unconfirmed".into());
-    }
-    Ok(String::new())
+    let bytes = seal(&p, &k)?;
+    let path = rfd::FileDialog::new()
+        .set_file_name("Transfer.syncle")
+        .add_filter("Syncle", &["syncle", "ayna"])
+        .save_file()
+        .ok_or("Save cancelled")?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())?;
+    Ok(k)
 }
 pub fn open(code: String) -> Res<Plan> {
     let path = rfd::FileDialog::new()

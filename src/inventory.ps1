@@ -31,7 +31,7 @@ function Record($name,$file,$dir,$version,$publisher,$prefs){
    if(Test-Path -LiteralPath $candidate -PathType Container){$prefs=$candidate;break}
   }
  }
- [pscustomobject]@{name=$name;icon=Get-AppIcon $file;dir=([string]$dir).Trim('" ');version=$version;publisher=$publisher;prefs=$prefs}
+ [pscustomobject]@{name=$name;icon=[string](Get-AppIcon $file);dir=([string]$dir).Trim('" ');version=$version;publisher=$publisher;prefs=$prefs}
 }
 $rows=@(
  foreach($p in Get-ItemProperty -Path $paths){

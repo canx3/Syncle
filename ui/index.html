@@ -1,19 +1,24 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syncle</title><link rel="stylesheet" href="style.css">
 <main>
-<header><div class="brand"><img src="logo.png" alt="">Syncle</div>
-<nav><button id="out" class="active">Send</button><button id="into">Receive</button></nav>
-<div class="tools"><small id="mode">Preview</small><nav id="theme"><button id="light" title="Light theme" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button><button id="dark" title="Dark theme" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg></button></nav></div></header>
+<header><div class="brand">Syncle</div>
+<nav id="direction"><button id="out" class="active">Send</button><span id="mark" aria-hidden="true"><i id="upper"></i><i id="lower"></i></span><button id="into">Receive</button></nav>
+<div class="tools"><small id="mode">Preview</small><button id="history">Backups</button><nav id="theme"><button id="light" title="Light theme" aria-label="Light theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button><button id="dark" title="Dark theme" aria-label="Dark theme"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg></button></nav></div><div id="connection"><button id="status" aria-live="polite">Disconnected</button><button id="sendFiles" hidden>Send files</button><button id="resumeFiles" hidden>Resume files</button><button id="reconnect" hidden class="plain">Reconnect</button><button id="pair" class="plain">Pair PC</button><button id="disconnect" hidden class="plain">Disconnect</button></div></header>
 <div class="line"><div><h1 id="heading">Select apps</h1><p id="hint">Choose what to install on the other PC.</p></div>
 <nav id="routes"><button class="active" id="lan"><svg viewBox="0 0 24 24"><path d="M2 8Q12 0 22 8M5 12Q12 6 19 12M8 16Q12 12 16 16M12 20h.1"/></svg>Local Network</button><button id="usb"><svg viewBox="0 0 24 24"><path d="M6 9h12v9q0 4-6 4t-6-4zM9 9V2h6v7M12 5v1"/></svg>USB</button></nav></div>
+
 <section id="send">
 <div class="bar"><label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="query" placeholder="Search apps" aria-label="Search apps"></label>
-<button id="filter" class="plain">All</button><label class="switch"><input type="checkbox" id="all">Select visible</label><button class="plain" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 20 15M20 4v6h-6"/></svg></button></div>
+<button id="profiles">Profiles</button><button id="filter" class="plain">All</button><label class="switch"><input type="checkbox" id="all">Select visible</label><button class="plain" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 20 15M20 4v6h-6"/></svg></button></div>
 <div id="list"></div>
 <footer><div><strong id="count"></strong><p id="summary"></p></div><label class="switch"><input type="checkbox" checked id="prefs">Include app settings</label><button id="go" class="primary"><span id="verb">Send</span> <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></footer></section>
-<section hidden id="receive"><h2 id="title"></h2><p id="help"></p><code id="token"></code><div id="inbox"></div><div class="line"><button class="soft" id="cancel">Cancel</button><button id="action" class="primary"></button></div></section>
+<section hidden id="receive"><h2 id="title"></h2><p id="help"></p><code id="token"></code><div id="inbox"></div><div class="line"><button class="soft" id="cancel">Cancel</button><button id="retry" hidden>Retry failed</button><button id="action" class="primary"></button></div></section>
+<div id="meter" hidden><div class="queueHead"><span id="progressText"></span><progress id="progress" max="100"></progress><button id="pause">Pause</button><button id="recover" hidden>Reconnect</button><button id="abandon" hidden>End queue</button></div>
+<details id="queue"><summary id="stats"></summary><div id="entries"></div></details></div>
 <div id="note" role="status"></div>
 </main>
+<dialog id="panel"><div class="line"><h2 id="panelTitle"></h2><button id="dismiss">Close</button></div><div id="options"></div></dialog>
 <dialog id="modal"><h2 id="question"></h2><p id="desc"></p><input type="text" id="secret" autocomplete="off" spellcheck="false" aria-label="Transfer code"><div class="line"><button id="close">Cancel</button><button class="primary" id="ok">Send</button></div></dialog>
 <div hidden id="menu"><button id="files">Open file location</button><button id="settings">Open settings location</button><button id="details">Application details</button><button id="copy">Copy package ID</button></div>
 <dialog id="detail"><h2>Application details</h2><p id="fields"></p><button class="primary" id="done">Done</button></dialog>
+<svg width="0" height="0" style="position:absolute;visibility:hidden" aria-hidden="true"><filter id="tint"><feFlood/><feComposite in2="SourceAlpha" operator="in"/></filter></svg>
 <script src="app.js"></script></html>
